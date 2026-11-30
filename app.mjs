@@ -1,14 +1,45 @@
-import { calendar, calendarView, shiftMonth } from './calendar.mjs';
-import { games } from './data.mjs';
+import { calendar, calendarDays, calendarView, dailyQuestCalendar, shiftMonth } from './calendar.mjs';
+import { gameImagesCheckedDate, games } from './data.mjs';
 import { readState, updateState } from './storage.mjs';
 import { localDate, statuses, totals, validateEntry } from './domain.mjs';
-import { addPayment, deleteForm, entryForm, entryList, escape, gameForm, gameName, library, money, spending, summary } from './records.mjs';
+import { action, addPayment, deleteForm, entryForm, entryList, entryProducts, escape, gameForm, gameName, library, money, option, personalQuestForm, questControls, spending, summary } from './records.mjs';
+import { dailyChecks, gameQuests, questCheckedDate, setQuestCompletion, toggleDailyCheck, validPersonalQuest } from './quests.mjs';
+import { officialCheckout } from './store-products.mjs';
 
 const main = document.querySelector('#main');
 const search = document.querySelector('input[type=search]');
 const dialog = document.querySelector('dialog');
 const warning = document.querySelector('#storage-warning');
+const themeToggle = document.querySelector('#theme-toggle');
+const systemTheme = matchMedia('(prefers-color-scheme: light)');
+const themeKey = 'game-wallet-theme';
+let preferredTheme;
+try {
+  preferredTheme = localStorage.getItem(themeKey);
+} catch {}
+
+function applyTheme() {
+  const theme = ['light', 'dark'].includes(preferredTheme) ? preferredTheme : systemTheme.matches ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  const next = theme === 'light' ? '다크 모드로 전환' : '화이트 모드로 전환';
+  themeToggle.textContent = theme === 'light' ? '☾' : '☀';
+  themeToggle.title = next;
+  themeToggle.setAttribute('aria-label', next);
+}
+
+themeToggle.addEventListener('click', () => {
+  preferredTheme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  applyTheme();
+  try {
+    localStorage.setItem(themeKey, preferredTheme);
+  } catch {}
+});
+systemTheme.addEventListener('change', applyTheme);
+applyTheme();
 const filters = { gameId: '', month: '', type: '' };
+const questMonths = new Map();
+const questDrafts = new Map();
+const questMonth = gameId => questMonths.get(gameId) || localDate().slice(0, 7);
 let filter = 'all';
 let state;
 
@@ -17,7 +48,7 @@ function load() {
     state = readState();
     warning.hidden = true;
   } catch {
-    state = { userGames: [], transactions: [] };
+    state = { userGames: [], transactions: [], products: [] };
     warning.textContent = '저장된 데이터를 읽을 수 없습니다. 브라우저 저장소 설정을 확인하세요.';
     warning.hidden = false;
   }
@@ -25,6 +56,7 @@ function load() {
 
 const title = (name, note = '') => `<div class="section-title"><h2>${name}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 const symbol = game => `<span class="symbol ${game.art}" aria-hidden="true">${game.initial}</span>`;
+const gameImage = (game, loading = 'lazy') => `<img src="${escape(game.image)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer">`;
 const hero = `<section class="hero hybrid amber"><div class="hero-copy">
   <span class="eyebrow">GAME WALLET</span><h1>게임을 즐기는<br>나만의 플레이북</h1>
   <p>즐겨 하는 게임을 모아 보고, 내 게임의 지출을 기록하세요.</p>
@@ -34,7 +66,7 @@ const hero = `<section class="hero hybrid amber"><div class="hero-copy">
 function matchingGames() {
   const query = search.value.trim().toLocaleLowerCase('ko-KR').replace(/\s+/g, '');
   return games.filter(game => (filter === 'all' || game.genre === filter)
-    && [game.name, game.genre, game.studio].some(value => value.toLocaleLowerCase('ko-KR').replace(/\s+/g, '').includes(query)));
+    && [game.name, game.genre, game.studio, ...(game.aliases || [])].some(value => value.toLocaleLowerCase('ko-KR').replace(/\s+/g, '').includes(query)));
 }
 function directory(layout = 'cards') {
   const matches = matchingGames();
@@ -43,7 +75,8 @@ function directory(layout = 'cards') {
     <div class="filters" aria-label="장르 필터">${[['all', '전체'], ...[...new Set(games.map(game => game.genre))].map(genre => [genre, genre])].map(([id, label]) =>
       `<button data-filter="${id}" aria-pressed="${id === filter}">${label}</button>`).join('')}</div>
     ${matches.length ? `<div class="${layout}">${matches.map(game => `<a class="game ${game.art}" href="#game/${game.id}">
-      <span class="game-art" aria-hidden="true"></span><span class="game-info">${symbol(game)}<span><strong>${game.name}</strong><small>${game.genre}</small></span></span>
+      <span class="game-art" aria-hidden="true">${gameImage(game)}</span>
+      <span class="game-info">${symbol(game)}<span><strong>${game.name}</strong><small>${game.genre}</small></span></span>
       <span class="game-platform">${game.platform}</span><span class="arrow" aria-hidden="true">↗</span></a>`).join('')}</div>`
       : '<p class="empty" role="status">검색 조건에 맞는 게임이 없습니다.</p>'}
   </section>`;
@@ -52,8 +85,27 @@ function sources() {
   return `<aside class="source-panel">${title('공식 사이트')}${games.map(game =>
     `<a href="${game.source}" target="_blank" rel="noopener noreferrer">${symbol(game)}<span>${game.name}</span><span aria-hidden="true">↗</span></a>`).join('')}</aside>`;
 }
+
+function homeQuests(userGames, now) {
+  if (!userGames.length) return '';
+  const today = localDate(now);
+  return `<section class="directory" aria-labelledby="home-quest-title">
+    <div class="section-title"><h2 id="home-quest-title">내 게임 퀘스트</h2></div>
+    <div class="record-grid">${userGames.map(game => {
+      const dailyDone = dailyChecks(game).has(today);
+      const weekly = gameQuests(game, now).filter(quest => quest.cycle === 'weekly');
+      const weeklyDone = weekly.filter(quest => game.questChecks?.[quest.id] === quest.period).length;
+      return `<a class="record-card home-quest-card" href="#my-game/${encodeURIComponent(game.id)}/quests">
+        <h3>${escape(gameName(game))}</h3>
+        <dl><div><dt>오늘 일퀘</dt><dd class="${dailyDone ? 'accent' : ''}">${dailyDone ? '완료' : '미완료'}</dd></div>
+        <div><dt>이번 주 주간퀘</dt><dd class="${weekly.length && weeklyDone === weekly.length ? 'accent' : ''}">${weekly.length ? `${weeklyDone}/${weekly.length} 완료` : '대상 없음'}</dd></div></dl>
+      </a>`;
+    }).join('')}</div></section>`;
+}
+
 function home() {
-  const { paid, refunded, net } = totals(state.transactions, { month: localDate().slice(0, 7) });
+  const now = new Date();
+  const { paid, refunded, net } = totals(state.transactions, { month: localDate(now).slice(0, 7) });
   const recent = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
   return `<div class="hero-grid">${hero}
     <aside class="wallet" aria-label="이번 달 과금 요약">
@@ -62,27 +114,48 @@ function home() {
       <div class="wallet-total"><span>환불</span><strong>${money(refunded)}</strong></div>
       <a class="wallet-link" href="#spending">과금 관리 ↗</a>
     </aside></div>
+    ${homeQuests(state.userGames, now)}
     ${directory()}<div class="lower-grid"><section>${title('최근 과금 기록')}${entryList(state, recent, false)}</section>${sources()}</div>`;
 }
 
-function detail(id, personal) {
-  const record = state.userGames.find(game => personal ? game.id === id : game.catalogId === id);
+function detail(id, personal, tab) {
+  const record = state.userGames.find(game => personal ? encodeURIComponent(game.id) === id : game.catalogId === id);
   const catalog = games.find(game => game.id === (personal ? record?.catalogId : id));
   if (personal ? !record : !catalog) return '<div class="page-heading"><h1>게임을 찾을 수 없습니다</h1></div><a class="button" href="#library">내 게임</a>';
   const name = catalog?.name || gameName(record);
   const entries = state.transactions.filter(entry => entry.gameId === record?.id);
-  return `<section class="hero detail-hero ${catalog?.art || 'cyan'}"><div class="hero-copy">
+  const path = record ? '#my-game/' + encodeURIComponent(record.id) : '';
+  const activityTab = ['spending', 'quest-calendar'].includes(tab) ? tab : 'quests';
+  return `${personal && state.userGames.length > 1 ? `<div class="game-tabs" role="group" aria-label="내 게임 전환">${state.userGames.map(game =>
+    `<a class="button secondary" href="#my-game/${encodeURIComponent(game.id)}/${activityTab}" ${game.id === record.id ? 'aria-current="true"' : ''}>${escape(gameName(game))}</a>`).join('')}</div>` : ''}
+    <section class="hero detail-hero ${catalog?.art || 'cyan'}">
+    ${catalog ? `<div class="detail-art" aria-hidden="true">${gameImage(catalog, 'eager')}</div>` : ''}
+    <div class="hero-copy">
     <span class="eyebrow">${escape(record?.status || '게임 정보')}</span><h1>${escape(name)}</h1>
     ${catalog ? `<p>${catalog.studio} · ${catalog.genre} · ${catalog.platform}</p>
     <a class="button" href="${catalog.source}" target="_blank" rel="noopener noreferrer">공식 사이트 ↗</a>` : ''}
     ${record ? `<button class="button secondary" data-action="edit-game" data-id="${escape(record.id)}">게임 설정</button>`
       : `<button class="button secondary" data-action="game" data-id="${catalog.id}">내 게임에 추가</button>`}
     </div></section>
-    ${record ? `<section class="directory"><div class="page-heading"><h2>내 과금 내역</h2>${addPayment(record.id)}</div>${summary(entries)}${entryList(state, entries)}</section>` : ''}`;
+    ${catalog ? `<p class="caption">게임 이미지 <a class="image-source" href="${escape(catalog.imageSource || catalog.source)}" target="_blank" rel="noopener noreferrer">공식 출처 ↗</a> · 확인일 ${gameImagesCheckedDate}</p>` : ''}
+    ${personal ? `<div class="game-entry-shortcut">${addPayment(record.id)}</div>
+    <div class="game-tabs detail-tabs" role="group" aria-label="게임 관리">
+      <a class="button secondary" href="${path}/quests" ${activityTab === 'quests' ? 'aria-current="true"' : ''}>퀘스트</a>
+      <a class="button secondary" href="${path}/quest-calendar" ${activityTab === 'quest-calendar' ? 'aria-current="true"' : ''}>일퀘 달력</a>
+      <a class="button secondary" href="${path}/spending" ${activityTab === 'spending' ? 'aria-current="true"' : ''}>과금 내역</a>
+    </div>` : ''}
+    ${record && (!personal || activityTab === 'quests') ? `<section class="directory"><div class="page-heading"><h2>퀘스트 체크</h2>${action('quest', '개인 항목 추가', record.id)}</div>
+    <p class="quest-period muted">기기 날짜 기준 · 공식 항목 확인일 ${questCheckedDate}</p>
+    ${questControls(record, true, questDrafts.get(record.id))}
+    <div class="quest-confirm"><button class="button" data-confirm-quests data-id="${escape(record.id)}">완료 확인</button>
+    <p class="form-error" data-quest-error role="alert" hidden></p></div></section>` : ''}
+    ${personal && activityTab === 'quest-calendar' ? dailyQuestCalendar(record, questMonth(record.id), entries) : ''}
+    ${record && (!personal || activityTab === 'spending') ? `<section class="directory"><div class="page-heading"><h2>내 과금 내역</h2>${personal ? '' : addPayment(record.id)}</div>
+    ${summary(entries)}${entryList(state, entries)}</section>` : ''}`;
 }
 
 function render() {
-  const [route, id] = location.hash.slice(1).split('/');
+  const [route, id, tab] = location.hash.slice(1).split('/');
   const top = route === 'game' ? 'catalog' : route === 'my-game' ? 'library' : route || 'home';
   for (const link of document.querySelectorAll('.modes a')) {
     if (link.hash === `#${top}`) link.setAttribute('aria-current', 'page');
@@ -92,7 +165,7 @@ function render() {
   else if (route === 'catalog') main.innerHTML = `<div class="page-heading"><h1>게임 정보</h1></div><div class="portal-grid"><div>${directory('rows')}</div>${sources()}</div>`;
   else if (route === 'spending') main.innerHTML = spending(state, filters);
   else if (route === 'calendar') main.innerHTML = calendar(state);
-  else if (route === 'my-game' || route === 'game') main.innerHTML = detail(id, route === 'my-game');
+  else if (route === 'my-game' || route === 'game') main.innerHTML = detail(id, route === 'my-game', tab);
   else main.innerHTML = home();
 }
 
@@ -104,17 +177,54 @@ function syncGameName() {
   name.required = !choice.value;
 }
 
+function syncEntryProducts(form) {
+  const picker = form.querySelector('[data-entry-product]');
+  if (!picker) return;
+  const products = entryProducts(state, form.elements.gameId.value);
+  const game = state.userGames.find(item => item.id === form.elements.gameId.value);
+  const checkout = officialCheckout(game?.catalogId);
+  const checkoutRow = form.querySelector('[data-entry-checkout]');
+  checkoutRow.hidden = !checkout;
+  if (checkout) checkoutRow.querySelector('a').href = checkout;
+  picker.innerHTML = option('', '직접 입력 · 이벤트 할인 포함') + products.map(product =>
+    option(product.id, `${product.name} · ${product.priceLabel || (product.price === null ? '금액 직접 입력' : money(product.price))} · ${product.label}`)).join('');
+  picker.disabled = form.elements.kind.value === 'refund';
+  form.querySelector('[data-entry-bonus-field]').hidden = true;
+  form.querySelector('[data-entry-bonus]').value = 'repeat';
+  form.querySelector('[data-entry-source]').textContent = picker.disabled ? '실제 환불 금액을 입력하세요.'
+    : products.length ? '선택 후 실제 결제 금액과 획득 재화를 수정할 수 있습니다.' : '등록된 상품이 없습니다. 직접 입력할 수 있습니다.';
+}
+
+function applyEntryProduct(form, id) {
+  const product = entryProducts(state, form.elements.gameId.value).find(item => item.id === id);
+  const note = form.querySelector('[data-entry-source]');
+  form.querySelector('[data-entry-bonus-field]').hidden = !product?.firstReward;
+  form.querySelector('[data-entry-bonus]').value = 'repeat';
+  if (!product) {
+    note.textContent = '실제 결제 금액과 획득 재화를 입력하세요.';
+    return;
+  }
+  const values = { name: product.name.slice(0, 100), amount: product.price ?? '', reward: product.reward, platform: product.platform, type: product.type };
+  for (const [field, value] of Object.entries(values)) form.elements[field].value = value;
+  note.innerHTML = `${escape(product.label)} · 확인일 ${escape(product.checkedDate)}
+    ${product.source ? `· <a class="image-source" href="${escape(product.source)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ''}
+    <br>${escape(product.conditions)}`;
+}
+
 function openForm(command, id, selectedDate) {
   const game = state.userGames.find(item => item.id === id);
   const entry = state.transactions.find(item => item.id === id);
-  const heading = { game: '게임 추가', 'edit-game': '게임 설정', entry: '과금 기록 추가', 'edit-entry': '과금 기록 수정', 'delete-entry': '과금 기록 삭제' }[command];
+  const heading = { game: '게임 추가', 'edit-game': '게임 설정', entry: '과금 기록 추가', 'edit-entry': '과금 기록 수정',
+    'delete-entry': '과금 기록 삭제', quest: '개인 퀘스트 추가' }[command];
   let fields;
   if (command === 'game' || game && command === 'edit-game') fields = gameForm(state, id, game);
   if (command === 'entry' || entry && command === 'edit-entry') fields = entryForm(state, id, entry, selectedDate);
   if (entry && command === 'delete-entry') fields = deleteForm(entry);
+  if (game && command === 'quest') fields = personalQuestForm(game);
   if (!fields) return;
   dialog.innerHTML = `<h2 id="dialog-title">${heading}</h2>${fields}`;
   syncGameName();
+  syncEntryProducts(dialog.querySelector('form'));
   dialog.showModal();
 }
 
@@ -136,11 +246,25 @@ dialog.addEventListener('submit', event => {
   event.preventDefault();
   const form = event.target;
   const fields = Object.fromEntries(new FormData(form));
-  const id = form.dataset.id || crypto.randomUUID();
+  const generatedId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+  const id = form.dataset.id || generatedId();
+  const mode = form.dataset.form;
   const timestamp = new Date().toISOString();
   const error = form.querySelector('.form-error');
   try {
     state = updateState(next => {
+      if (mode === 'quest') {
+        const game = next.userGames.find(item => item.id === id);
+        if (!game) throw new Error('내 게임에서 다시 시도하세요.');
+        const quest = { id: 'personal-' + generatedId(), name: fields.name.trim(), cycle: fields.cycle };
+        if (quest.cycle === 'monthly') quest.day = Number(fields.day);
+        if (quest.cycle === 'biweekly') quest.start = fields.start;
+        if (!validPersonalQuest(quest) || quest.start > localDate()) throw new Error('항목 이름과 주기 시작일을 확인하세요.');
+        const personal = Array.isArray(game.personalQuests) ? game.personalQuests : [];
+        if (personal.some(item => item.name === quest.name && item.cycle === quest.cycle)) throw new Error('같은 이름과 주기의 항목이 있습니다.');
+        game.personalQuests = [...personal, quest];
+        return;
+      }
       const entry = next.transactions.find(item => item.id === id);
       if (form.dataset.id && !(form.dataset.form === 'game' ? next.userGames.some(game => game.id === id) : entry)) {
         throw new Error('기록이 변경되었습니다. 닫은 뒤 다시 열어주세요.');
@@ -148,7 +272,7 @@ dialog.addEventListener('submit', event => {
       if (form.dataset.form === 'game') saveGame(fields, next, id, timestamp);
       else if (form.dataset.form === 'delete') next.transactions = next.transactions.filter(item => item.id !== id);
       else {
-        const value = { ...fields, id, name: fields.name.trim(), amount: Number(fields.amount), createdAt: entry?.createdAt || timestamp, updatedAt: timestamp };
+        const value = { ...fields, id, name: fields.name.trim(), eventName: fields.eventName.trim(), amount: Number(fields.amount), createdAt: entry?.createdAt || timestamp, updatedAt: timestamp };
         validateEntry(value, next);
         if (entry) Object.assign(entry, value);
         else next.transactions.push(value);
@@ -158,21 +282,128 @@ dialog.addEventListener('submit', event => {
     const opener = document.activeElement;
     dialog.close();
     render();
-    if (opener) main.querySelector('[data-action="entry"], [data-action="game"], [data-action="edit-game"]')?.focus();
+    if (opener) main.querySelector(mode === 'quest' ? '[data-action="quest"]'
+      : '[data-action="entry"], [data-action="game"], [data-action="edit-game"]')?.focus();
   } catch (failure) {
     error.textContent = failure.name === 'Error' ? failure.message : '기록을 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
     error.hidden = false;
   }
 });
 dialog.addEventListener('change', event => {
-  if (event.target.name === 'catalogId') syncGameName();
+  const field = event.target;
+  if (field.name === 'catalogId') syncGameName();
+  if (field.name === 'cycle') {
+    field.form.querySelector('[data-quest-start]').hidden = field.value !== 'biweekly';
+    field.form.querySelector('[data-quest-day]').hidden = field.value !== 'monthly';
+  }
+  if (field.hasAttribute('data-entry-product')) applyEntryProduct(field.form, field.value);
+  if (field.hasAttribute('data-entry-bonus')) {
+    const form = field.form;
+    const product = entryProducts(state, form.elements.gameId.value).find(item => item.id === form.querySelector('[data-entry-product]').value);
+    if (product?.firstReward) form.elements.reward.value = field.value === 'first' ? product.firstReward : product.reward;
+  }
+  if (field.name === 'kind' || field.name === 'gameId') {
+    const picker = field.form.querySelector('[data-entry-product]');
+    if (picker?.value) {
+      for (const name of ['name', 'amount', 'reward']) field.form.elements[name].value = '';
+      field.form.elements.platform.value = '기타';
+      field.form.elements.type.value = '기타';
+    }
+    syncEntryProducts(field.form);
+  }
 });
 dialog.addEventListener('click', event => {
   if (event.target.closest('[data-close]')) dialog.close();
 });
+
+function confirmQuests(gameId) {
+  const draft = questDrafts.get(gameId);
+  if (draft?.size) {
+    state = updateState(next => {
+      const game = next.userGames.find(item => item.id === gameId);
+      if (!game) throw new Error('등록된 게임을 찾을 수 없습니다.');
+      for (const quest of gameQuests(game)) {
+        const pending = draft.get(quest.id);
+        if (pending?.period !== quest.period) continue;
+        if (quest.cycle === 'daily') {
+          if (dailyChecks(game).has(quest.period) !== pending.checked) toggleDailyCheck(game, quest.period);
+        } else {
+          setQuestCompletion(game, quest, pending.checked, localDate());
+        }
+      }
+    });
+    questDrafts.delete(gameId);
+    warning.hidden = true;
+  }
+  questMonths.delete(gameId);
+  location.hash = `#my-game/${encodeURIComponent(gameId)}/quest-calendar`;
+}
+
 main.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.dataset.quest) {
+    const game = state.userGames.find(item => item.id === button.dataset.id);
+    const quest = game && gameQuests(game).find(item => item.id === button.dataset.quest);
+    if (!quest) return;
+    const draft = questDrafts.get(game.id) || new Map();
+    const checked = button.getAttribute('aria-pressed') !== 'true';
+    draft.set(quest.id, { period: quest.period, checked });
+    questDrafts.set(game.id, draft);
+    button.setAttribute('aria-pressed', String(checked));
+    return;
+  }
+  if (button.hasAttribute('data-confirm-quests')) {
+    try {
+      confirmQuests(button.dataset.id);
+    } catch {
+      const error = main.querySelector('[data-quest-error]');
+      error.textContent = '퀘스트 체크를 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
+      error.hidden = false;
+    }
+    return;
+  }
+  if (button.dataset.questMonth) {
+    const id = button.dataset.id;
+    const range = button.dataset.questMonth;
+    const current = localDate().slice(0, 7);
+    const target = range === 'today' ? current : shiftMonth(questMonth(id), Number(range));
+    if (target <= current) questMonths.set(id, target);
+    render();
+    const next = main.querySelector(`[data-quest-month="${range}"]`);
+    (next.disabled ? main.querySelector('[data-quest-month="today"]') : next).focus();
+    return;
+  }
+  if (button.dataset.removeQuest || button.dataset.questDate) {
+    const removal = button.dataset.removeQuest;
+    const date = button.dataset.questDate;
+    const checked = button.getAttribute('aria-pressed') === 'true';
+    if (removal && !window.confirm('이 개인 퀘스트와 완료 표시를 삭제하시겠습니까?')) return;
+    if (date && !window.confirm(`${date} 일퀘를 ${checked ? '미완료로 바꿀까요?' : '완료로 표시할까요?'}`)) return;
+    try {
+      state = updateState(next => {
+        const game = next.userGames.find(item => item.id === button.dataset.id);
+        if (!game) return;
+        if (date) {
+          if (date <= localDate() && calendarDays(questMonth(game.id)).days.includes(date)
+            && dailyChecks(game).has(date) === checked) toggleDailyCheck(game, date);
+          return;
+        }
+        game.personalQuests = (game.personalQuests || []).filter(item => item.id !== removal);
+        if (game.questChecks) delete game.questChecks[removal];
+        if (game.questHistory) game.questHistory = game.questHistory.filter(item => item.id !== removal);
+      });
+      warning.hidden = true;
+      render();
+      const selector = button.dataset.questDate ? `[data-quest-date="${CSS.escape(button.dataset.questDate)}"]`
+        : '[data-action="quest"]';
+      main.querySelector(selector)?.focus();
+    } catch {
+      warning.textContent = '퀘스트 체크를 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
+      warning.hidden = false;
+    }
+    return;
+  }
   if (button.dataset.action) openForm(button.dataset.action, button.dataset.id || '', button.dataset.entryDate);
   if (button.dataset.month || button.dataset.date || button.hasAttribute('data-today')) {
     if (button.dataset.month) {
@@ -198,6 +429,9 @@ main.addEventListener('click', event => {
     main.querySelector('[data-reset-ledger]').focus();
   }
 });
+main.addEventListener('error', event => {
+  if (event.target.matches?.('.game-art img, .detail-art img')) event.target.hidden = true;
+}, true);
 main.addEventListener('change', event => {
   if (event.target.hasAttribute('data-calendar-game')) {
     calendarView.gameId = event.target.value;
@@ -219,6 +453,7 @@ search.addEventListener('input', () => {
 window.addEventListener('hashchange', () => {
   filter = 'all';
   render();
+  main.querySelector('#quest-calendar-heading')?.focus();
 });
 window.addEventListener('storage', () => {
   load();

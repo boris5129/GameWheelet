@@ -1,19 +1,51 @@
 import { games } from './data.mjs';
 import { localDate, platforms, statuses, totals, types } from './domain.mjs';
+import { storeProducts } from './store-products.mjs';
+import { cycleLabels, dailyChecks, gameQuests, questCheckedDate } from './quests.mjs';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 export const won = new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' });
 export const money = amount => won.format(amount);
 export const gameName = (record, catalog = games) => record.name || catalog.find(game => game.id === record.catalogId)?.name || '게임';
-const option = (value, label, current) => `<option value="${escape(value)}"${value === current ? ' selected' : ''}>${escape(label)}</option>`;
-const options = (values, current) => values.map(value => option(value, value, current)).join('');
-const gameOptions = (state, current) => state.userGames.map(game => option(game.id, gameName(game), current)).join('');
-const action = (command, label, id = '') => `<button type="button" class="button" data-action="${command}" data-id="${escape(id)}">${label}</button>`;
+export const option = (value, label, current) => `<option value="${escape(value)}"${value === current ? ' selected' : ''}>${escape(label)}</option>`;
+export const options = (values, current) => values.map(value => option(value, value, current)).join('');
+export const gameOptions = (state, current) => state.userGames.map(game => option(game.id, gameName(game), current)).join('');
+export const action = (command, label, id = '') => `<button type="button" class="button" data-action="${command}" data-id="${escape(id)}">${label}</button>`;
 export const addPayment = id => action('entry', '과금 기록 추가', id);
+
+export function questControls(game, editable = false, draft) {
+  const quests = gameQuests(game);
+  return `<div class="quest-checks" role="group" aria-label="${escape(gameName(game))} 퀘스트 완료">
+    ${Object.entries(cycleLabels).map(([cycle, label]) => {
+      const matching = quests.filter(quest => quest.cycle === cycle);
+      if (!matching.length) return '';
+      return `<div class="quest-group"><strong>${label}</strong>
+        ${matching.map(quest => {
+          const pending = draft?.get(quest.id);
+          const checked = pending?.period === quest.period ? pending.checked
+            : quest.cycle === 'daily' ? dailyChecks(game).has(quest.period) : game.questChecks?.[quest.id] === quest.period;
+          return `<div class="quest-row"><button type="button" class="button secondary" data-quest="${escape(quest.id)}" data-id="${escape(game.id)}"
+          aria-pressed="${checked}">${escape(quest.name)}${quest.cycle === 'monthly' ? ` · ${quest.day}일` : ''}</button>
+          ${quest.source ? `<a class="image-source" href="${quest.source}" target="_blank" rel="noopener noreferrer" aria-label="${escape(quest.name)} 공식 출처, ${questCheckedDate} 확인">출처</a>` : ''}
+          ${editable && quest.id.startsWith('personal-') ? `<button type="button" class="button secondary quest-remove" data-remove-quest="${escape(quest.id)}" data-id="${escape(game.id)}" aria-label="${escape(quest.name)} 삭제">삭제</button>` : ''}</div>`;
+        }).join('')}
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+export function personalQuestForm(game) {
+  return form('quest', `<label>항목 이름<input name="name" required maxlength="80"></label>
+    <label>주기<select name="cycle">${['weekly', 'biweekly', 'monthly'].map(cycle => option(cycle, cycleLabels[cycle])).join('')}</select></label>
+    <label data-quest-start hidden>격주 시작일<input type="date" name="start" max="${localDate()}" value="${localDate()}"></label>
+    <label data-quest-day hidden>매월 시작일 (1~28일)<input type="number" name="day" min="1" max="28" value="1"></label>`, game.id);
+}
 
 export function library(state) {
   return `<div class="page-heading"><h1>내 게임</h1>${action('game', '게임 추가')}</div>
-    ${state.userGames.length ? `<div class="record-grid">${state.userGames.map(game => `<a class="record-card" href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>`).join('')}</div>`
+    ${state.userGames.length ? `<div class="record-grid">${state.userGames.map(game => `<article class="record-card library-card">
+      <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(localDate()) ? '완료' : '미완료'}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
+      <div class="game-entry-shortcut">${addPayment(game.id)}</div></article>`).join('')}</div>`
     : '<p class="empty">등록한 게임이 없습니다. 게임 추가에서 목록 선택 또는 직접 등록을 할 수 있습니다.</p>'}`;
 }
 
@@ -27,7 +59,7 @@ export function entryList(state, entries, editable = true) {
   return `<ul class="entry-list">${[...entries].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).map(entry => {
     const name = gameName(state.userGames.find(game => game.id === entry.gameId) || {});
     const refund = entry.kind === 'refund';
-    return `<li><div><strong>${escape(entry.name)}</strong><small>${escape(name)} · ${escape(entry.date)} · ${escape(entry.type)} · ${escape(entry.platform)}${refund ? ' · 환불' : ''}</small>${entry.memo ? `<small class="record-memo">${escape(entry.memo)}</small>` : ''}</div>
+    return `<li><div><strong>${escape(entry.name)}</strong><small>${escape(name)} · ${escape(entry.date)} · ${escape(entry.type)} · ${escape(entry.platform)}${refund ? ' · 환불' : ''}</small>${entry.eventName ? `<small class="record-memo">이벤트 · ${escape(entry.eventName)}</small>` : ''}${entry.reward ? `<small class="record-memo">획득 재화 · ${escape(entry.reward)}</small>` : ''}${entry.memo ? `<small class="record-memo">${escape(entry.memo)}</small>` : ''}</div>
       <span class="${refund ? 'refund' : ''}">${money(refund ? -entry.amount : entry.amount)}</span>
       ${editable ? `<div class="entry-actions">${action('edit-entry', '수정', entry.id)}${action('delete-entry', '삭제', entry.id)}</div>` : ''}</li>`;
   }).join('')}</ul>`;
@@ -44,9 +76,9 @@ export function spending(state, filters) {
     ${summary(entries)}${entryList(state, entries)}`;
 }
 
-const form = (mode, fields, id) => `<form data-form="${mode}" data-id="${escape(id)}" class="record-form">${fields}
+export const form = (mode, fields, id) => `<form data-form="${mode}" data-id="${escape(id)}" class="record-form">${fields}
   <p class="form-error" role="alert" hidden></p>
-  <div class="form-actions"><button type="button" class="button secondary" data-close>취소</button><button class="button" type="submit">${mode === 'delete' ? '삭제' : '저장'}</button></div></form>`;
+  <div class="form-actions"><button type="button" class="button secondary" data-close>취소</button><button class="button" type="submit">${mode.startsWith('delete') ? '삭제' : '저장'}</button></div></form>`;
 
 export function gameForm(state, catalogId = '', record) {
   const available = games.filter(game => !state.userGames.some(item => item.catalogId === game.id));
@@ -55,10 +87,27 @@ export function gameForm(state, catalogId = '', record) {
     <label>플레이 상태<select name="status">${options(statuses, record?.status || statuses[0])}</select></label>`, record?.id);
 }
 
+export function entryProducts(state, gameId) {
+  const game = state.userGames.find(item => item.id === gameId);
+  const personal = state.products.filter(product => product.gameId === gameId && product.sourceType === 'manual').map(product => ({
+    ...product, id: 'personal-' + product.id, label: '사용자 확인 · ' + product.region + ' · ' + product.platform,
+    type: product.delivery === 'subscription' ? '월정액' : '기타',
+    reward: product.paid ? product.currency.slice(0, 55) + ' ' + product.paid.toLocaleString('ko-KR') + '개' : ''
+  }));
+  return [...storeProducts(game?.catalogId), ...personal];
+}
+
 export function entryForm(state, gameId, entry, selectedDate) {
   return form('entry', `<div class="form-grid">
     <label>게임<select name="gameId" required>${gameOptions(state, entry?.gameId || gameId)}</select></label>
-    <label>결제·환불일<input type="date" name="date" required max="${localDate()}" value="${escape(entry?.date || selectedDate || localDate())}"></label>
+    <label>결제·환불일<input type="date" name="date" required max="${localDate()}" value="${escape(entry?.date || selectedDate || localDate())}"></label></div>
+    <label>상품 목록<select data-entry-product></select></label>
+    <label data-entry-bonus-field hidden>충전 보너스<select data-entry-bonus>
+      <option value="repeat">일반 충전</option><option value="first">첫 충전 보너스 적용</option>
+    </select></label>
+    <p class="muted" data-entry-source aria-live="polite"></p>
+    <p data-entry-checkout hidden><a class="image-source" target="_blank" rel="noopener noreferrer">게임 공식 상점·결제 안내 ↗</a></p>
+    <div class="form-grid">
     <label>상품명<input name="name" required maxlength="100" value="${escape(entry?.name)}"></label>
     <label>금액 (원)<input name="amount" type="number" inputmode="numeric" min="1" max="999999999" step="1" required value="${escape(entry?.amount)}"></label>
     <label>거래 구분<select name="kind">${option('payment', '결제', entry?.kind)}${option('refund', '환불', entry?.kind)}</select></label>
@@ -66,6 +115,7 @@ export function entryForm(state, gameId, entry, selectedDate) {
     <label>구매 유형<select name="type">${options(types, entry?.type || '기타')}</select></label>
     <label>획득 재화<input name="reward" maxlength="80" value="${escape(entry?.reward)}"></label>
     <label>만족도<select name="rating">${option('', '미선택', entry?.rating)}${options(['만족', '보통', '후회'], entry?.rating)}</select></label></div>
+    <label>할인 행사명 (선택)<input name="eventName" maxlength="100" value="${escape(entry?.eventName)}"></label>
     <label>메모<textarea name="memo" maxlength="400" rows="2">${escape(entry?.memo)}</textarea></label>`, entry?.id);
 }
 

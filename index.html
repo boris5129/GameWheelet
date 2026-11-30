@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <title>겜계부 · Game Wallet</title>
 <link rel="stylesheet" href="styles.css">
 <script defer src="app.browser.js"></script>
@@ -15,7 +15,10 @@
 <nav class="modes" aria-label="주요 메뉴">
 <a href="#home">홈</a><a href="#library">내 게임</a><a href="#catalog">게임 정보</a><a href="#spending">과금 관리</a><a href="#calendar">캘린더</a>
 </nav>
+<div class="header-tools">
 <label class="search"><span aria-hidden="true">⌕</span><input type="search" placeholder="게임 검색" aria-label="게임 검색"></label>
+<button type="button" class="theme-toggle" id="theme-toggle" aria-label="화이트 모드로 전환" title="화이트 모드로 전환">☀</button>
+</div>
 </div>
 </header>
 <p class="shell storage-warning" id="storage-warning" role="alert" hidden></p>

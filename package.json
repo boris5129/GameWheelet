@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "name": "gamewheelet",
   "private": true,
   "scripts": {
@@ -6,5 +7,12 @@
   },
   "devDependencies": {
     "esbuild": "0.27.3"
+=======
+  "name": "game-wheelet",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node build-browser.mjs"
+>>>>>>> 9402ba8 (gameadd)
   }
 }

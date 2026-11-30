@@ -1,12 +1,12 @@
-:root{font-family:Inter,"Noto Sans CJK KR","Apple SD Gothic Neo",system-ui,sans-serif;color:#edf2fb;background:#0c1018;color-scheme:dark;--ink:#edf2fb;--sub:#a2aec1;--line:#283344;--accent:#71efd9;--panel:#141c29;--art:url("assets/worlds.webp")}
+:root{font-family:Inter,"Noto Sans CJK KR","Apple SD Gothic Neo",system-ui,sans-serif;color:#edf2fb;background:#141a25;color-scheme:dark;--ink:#edf2fb;--sub:#a2aec1;--line:#344156;--accent:#71efd9;--panel:#1c2635;--art:url("assets/worlds.webp")}
 *{box-sizing:border-box}
-body{margin:0;min-width:320px}
+body{margin:0}
 a{color:inherit;text-decoration:none}
 button,input{font:inherit}
 button{cursor:pointer;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .shell{width:min(1320px,calc(100% - 80px));margin-inline:auto}
-.site{border-bottom:1px solid var(--line);background:#111723}
+.site{border-bottom:1px solid var(--line);background:#18212e}
 .top{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:28px}
 .brand{display:flex;align-items:center;gap:11px;font-size:19px;line-height:1.15;font-weight:850;letter-spacing:-.05em}
 .brand small{display:block;font-size:11px;color:var(--sub);letter-spacing:.12em;margin-top:4px}
@@ -55,9 +55,12 @@ h2{font-size:22px;letter-spacing:-.05em}
 .library-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
 .library-grid .game{grid-column:span 2}
 .library-grid .game:nth-child(-n+2){grid-column:span 3}
-.game{background:#141d2a;border:1px solid var(--line);border-radius:7px;overflow:hidden;position:relative;padding:0;text-align:left;min-width:0;display:block}
+.game{background:var(--panel);border:1px solid var(--line);border-radius:7px;overflow:hidden;position:relative;padding:0;text-align:left;min-width:0;display:block}
 .game:hover{border-color:var(--tone)}
 .game-art,.dialog-art{display:block;aspect-ratio:2.1;background-image:linear-gradient(0deg,#0a101cb3,transparent 65%),var(--art);background-color:color-mix(in srgb,var(--tone) 28%,#141d2a);background-size:auto 130%;background-position:var(--position)}
+.game-art{position:relative;overflow:hidden}
+.game-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.image-source{color:var(--accent);text-decoration:underline}
 .library-grid .game-art{aspect-ratio:2.3;background-size:cover}
 .game-info{display:flex;align-items:center;gap:9px;padding:11px}
 .game-info strong,.table-box strong{font-size:13px;display:block}
@@ -137,8 +140,8 @@ dialog{width:min(560px,calc(100% - 26px));max-height:calc(100dvh - 30px)}
 .calendar-metrics{grid-template-columns:repeat(6,minmax(0,1fr))}
 .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .weekday{text-align:center;color:var(--sub);font-size:12px;padding:6px 0}
-.calendar-day{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-height:76px;min-width:0;text-align:left;background:#131c29;border:1px solid var(--line);border-radius:5px;padding:6px;gap:2px;font-size:13px}
-.calendar-day.has-entry{background:#1a2d38}
+.calendar-day{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-height:76px;min-width:0;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:6px;gap:2px;font-size:13px}
+.calendar-day.has-entry{background:#233b49}
 .calendar-day[aria-current=date] strong{color:var(--accent)}
 .calendar-day[aria-pressed=true]{border-color:var(--accent)}
 .calendar-value{font-size:clamp(9px,1.5vw,13px);overflow-wrap:anywhere;max-width:100%}
@@ -147,3 +150,73 @@ dialog{width:min(560px,calc(100% - 26px));max-height:calc(100dvh - 30px)}
 .calendar-legend{gap:10px;margin-top:12px;color:var(--sub);font-size:12px}
 .calendar-dot{width:7px;height:7px;border-radius:100%;background:var(--dot)}
 @media(max-width:720px){.calendar-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.calendar-grid{gap:3px}.calendar-day{min-height:63px;padding:3px}.calendar-dots{gap:2px}.calendar-dot{width:5px;height:5px}}
+
+@media(min-width:721px) and (max-width:1000px){.top,.modes{gap:12px}.search input{width:95px}}
+
+.detail-hero{position:relative;isolation:isolate}
+.detail-art{position:absolute;inset:0 0 0 auto;width:78%;z-index:-1}
+.detail-art:has(img[hidden]){display:none}
+.detail-art img{width:100%;height:100%;display:block;object-fit:cover;object-position:center}
+.detail-art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#101827 0%,#101827b8 28%,transparent 75%)}
+.quest-period{margin:4px 0 12px}
+.quest-checks{display:grid;gap:10px;margin-top:12px}
+.quest-group{display:grid;gap:5px}
+.quest-group>strong{font-size:12px;color:var(--sub)}
+.quest-row{display:flex;align-items:center;gap:8px;min-width:0}
+.quest-row button{min-width:0;text-align:left;padding:7px 9px;gap:7px;overflow-wrap:anywhere}
+.quest-row [data-quest]{flex:1}
+.quest-row [data-quest]::before{content:"";flex:none;display:grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:4px}
+.quest-row [aria-pressed=true]{color:var(--accent);background:#213b39}
+.quest-row [aria-pressed=true]::before{content:"✓"}
+.quest-remove{flex:none}
+.game-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.detail-tabs{margin:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:10px}
+.quest-confirm{margin-top:16px}
+.quest-confirm .form-error{margin-top:8px}
+.game-tabs [aria-current]{background:var(--accent);color:#082622}
+.game-entry-shortcut{display:flex;justify-content:center;margin-top:16px}
+.library-card{display:flex;flex-direction:column;justify-content:space-between}
+.library-card a{display:block}
+.home-quest-card h3{margin:0;font-size:15px;overflow-wrap:anywhere}
+.home-quest-card dl{display:grid;gap:6px;margin:10px 0 0;font-size:13px}
+.home-quest-card dl div{display:flex;justify-content:space-between;gap:8px}
+.home-quest-card dt{color:var(--sub)}
+.home-quest-card dd{margin:0;text-align:right;font-weight:700}
+.quest-day-label,.quest-day-payment{max-width:100%;overflow-wrap:anywhere}
+.quest-day-label{color:var(--accent)}
+.quest-day-payment{color:#ffc873;font-variant-numeric:tabular-nums}
+.quest-calendar-grid button:disabled,.calendar-heading button:disabled{opacity:.45;cursor:default}
+.calendar-heading h3{margin:0}
+.calendar-game-name{margin-bottom:6px;color:var(--accent);font-weight:750;overflow-wrap:anywhere}
+.calendar-detail-games{display:grid;gap:14px}
+.calendar-detail-game{min-width:0;border-inline-start:3px solid var(--game-color);padding-inline-start:10px}
+.calendar-detail-game h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--game-color);font-size:16px;overflow-wrap:anywhere}
+.calendar-detail-game .calendar-dot{flex:none}
+.quest-row a{flex:none;font-size:11px}
+@media(max-width:720px){.detail-art{width:100%}.detail-art::after{background:linear-gradient(0deg,#101827 0%,#101827d9 38%,#10182715 85%)}}
+
+.header-tools{display:flex;align-items:center;gap:8px;min-width:0}
+.theme-toggle{flex:none;display:grid;place-items:center;width:36px;height:38px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--accent);font-size:20px}
+.theme-toggle:hover{border-color:var(--accent)}
+:root[data-theme=light]{color:var(--ink);background:#f3f6fa;color-scheme:light;--ink:#192637;--sub:#495b70;--line:#c4cfdc;--accent:#00695a;--panel:#fff}
+[data-theme=light] .site{background:#fff}
+[data-theme=light] .search,[data-theme=light] .record-form :is(input,select,textarea),[data-theme=light] .field-filters :is(input,select){background:#f5f8fb;border-color:var(--line)}
+[data-theme=light] .button,[data-theme=light] .mark,[data-theme=light] .game-tabs [aria-current]{color:#fff}
+[data-theme=light] .button:hover{background:#005549}
+[data-theme=light] .secondary,[data-theme=light] .entry-actions .button,[data-theme=light] dialog form .button[type=button]{background:#e6edf5;color:var(--ink)}
+[data-theme=light] .secondary:hover,[data-theme=light] .entry-actions .button:hover,[data-theme=light] dialog form .button[type=button]:hover{background:#d7e4ef}
+[data-theme=light] .game-tabs [aria-current],[data-theme=light] dialog form .button[type=submit]{background:var(--accent);color:#fff}
+[data-theme=light] dialog{background:var(--panel);border-color:var(--line)}
+[data-theme=light] .filters button{background:#eaf0f6;color:var(--ink)}
+[data-theme=light] .filters button[aria-pressed=true],[data-theme=light] .quest-row [aria-pressed=true]{background:#dcf2ec;border-color:#65a99b;color:var(--accent)}
+[data-theme=light] .calendar-day.has-entry{background:#e4f3f1}
+[data-theme=light] .calendar-detail-game h3{color:color-mix(in srgb,var(--game-color) 30%,var(--ink))}
+[data-theme=light] .calendar-dot{background:color-mix(in srgb,var(--dot) 60%,#354458)}
+[data-theme=light] .quest-day-payment{color:#85500a}
+[data-theme=light] .refund,[data-theme=light] .form-error,[data-theme=light] .storage-warning{color:#a13c22}
+[data-theme=light] .portal-heading p{color:var(--sub)}
+[data-theme=light] .hero{color:#edf2fb;--accent:#71efd9}
+[data-theme=light] .hero .button{color:#082622}
+[data-theme=light] .hero .button:hover{background:#b0ffed}
+@media(max-width:460px){.header-tools{gap:6px}.search{padding-inline:7px}.search input{width:clamp(58px,18vw,105px)}.theme-toggle{width:34px}}
+@media(max-width:360px){.top{gap:8px}.brand{gap:7px}.mark{width:32px;height:32px}.search>span{display:none}}

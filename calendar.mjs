@@ -1,5 +1,6 @@
 import { localDate, totals } from './domain.mjs';
 import { entryList, escape, gameName, money } from './records.mjs';
+import { dailyChecks, gameQuests } from './quests.mjs';
 
 export function shiftMonth(month, offset) {
   const [year, number] = month.split('-').map(Number);
@@ -13,6 +14,47 @@ export function calendarDays(month) {
     blanks: first.getDay(),
     days: Array.from({ length: new Date(year, number, 0).getDate() }, (_, index) => localDate(new Date(year, number - 1, index + 1))),
   };
+}
+
+export function dailyQuestCalendar(game, month, entries) {
+  const today = localDate();
+  const current = today.slice(0, 7);
+  const { blanks, days } = calendarDays(month);
+  const completed = dailyChecks(game);
+  const spending = calendarStats(entries, month, game.id).days;
+  const completions = new Map();
+  for (const item of game.questHistory || []) {
+    if (!item.date.startsWith(month + '-')) continue;
+    if (!completions.has(item.date)) completions.set(item.date, []);
+    completions.get(item.date).push(item.name + ' 완료');
+  }
+  const checkedQuests = gameQuests(game).filter(quest => quest.cycle !== 'daily' && game.questChecks?.[quest.id] === quest.period);
+  const label = month.replace('-', '년 ') + '월';
+  return `<section class="directory" aria-label="일퀘 완료 달력">
+    <div class="page-heading"><div><p class="calendar-game-name">${escape(gameName(game))}</p><h2 id="quest-calendar-heading" tabindex="-1">일퀘 완료 달력</h2></div>
+    <span class="muted">${days.filter(day => completed.has(day)).length}일 완료</span></div>
+    <p class="quest-period muted">날짜를 눌러 해당 일의 기본 일퀘 보상을 체크하거나 해제하세요.</p>
+    <div class="calendar-heading"><button class="button secondary" data-quest-month="-1" data-id="${escape(game.id)}" aria-label="이전 일퀘 달">‹</button>
+      <h3>${label}</h3><button class="button secondary" data-quest-month="1" data-id="${escape(game.id)}" aria-label="다음 일퀘 달" ${month >= current ? 'disabled' : ''}>›</button>
+      <button class="button secondary" data-quest-month="today" data-id="${escape(game.id)}">이번 달</button></div>
+    <div class="calendar-grid quest-calendar-grid">
+      ${['일','월','화','수','목','금','토'].map(day => `<span class="weekday">${day}</span>`).join('')}
+      ${'<span aria-hidden="true"></span>'.repeat(blanks)}
+      ${days.map(day => {
+        const daily = completed.has(day);
+        const labels = [...(daily ? ['일퀘 완료'] : []), ...(completions.get(day) || [])];
+        const paid = spending.get(day)?.paid;
+        const payment = paid ? money(paid) + ' 과금' : '';
+        const description = [day, daily ? '' : '일퀘 미완료', ...labels, payment].filter(Boolean).join(', ');
+        return `<button class="calendar-day${labels.length || paid ? ' has-entry' : ''}" data-quest-date="${day}" data-id="${escape(game.id)}"
+          aria-label="${escape(description)}" aria-pressed="${daily}" ${day === today ? 'aria-current="date"' : ''} ${day > today ? 'disabled' : ''}>
+          <strong>${Number(day.slice(8))}</strong>
+          ${labels.map(text => `<small class="quest-day-label">${escape(text)}</small>`).join('')}
+          ${payment ? `<small class="quest-day-payment">${payment}</small>` : ''}</button>`;
+      }).join('')}
+    </div>
+    ${checkedQuests.length ? `<div class="directory"><h3>현재 회차에서 완료한 퀘스트</h3>
+      <ul>${checkedQuests.map(quest => `<li>${escape(quest.name)}</li>`).join('')}</ul></div>` : ''}</section>`;
 }
 
 export function calendarStats(entries, month, gameId) {
@@ -43,6 +85,11 @@ export function calendar(state) {
   const active = stats.days.get(date);
   const entries = active?.entries || [];
   const games = new Map(state.userGames.map((game, index) => [game.id, { game, index }]));
+  const byGame = new Map();
+  for (const entry of entries) {
+    if (!byGame.has(entry.gameId)) byGame.set(entry.gameId, []);
+    byGame.get(entry.gameId).push(entry);
+  }
   const monthLabel = month.replace('-', '년 ') + '월';
   return `<section aria-labelledby="calendar-title">
     <div class="page-heading"><h1 id="calendar-title">과금 캘린더</h1>
@@ -68,5 +115,12 @@ export function calendar(state) {
     ${games.size ? `<div class="calendar-legend">${[...games.values()].filter(({ game }) => !gameId || game.id === gameId).map(({ game, index }) => `<span>${dot(index)}${escape(gameName(game))}</span>`).join('')}</div>` : ''}
     <section class="directory"><div class="page-heading"><h2>${date || '날짜를 선택하세요'}</h2>
     ${date && date <= today && state.userGames.length ? `<button class="button" data-action="entry" data-id="${escape(gameId)}" data-entry-date="${date}">선택한 날에 과금 추가</button>` : ''}
-    </div>${entryList(state, entries)}</section></section>`;
+    </div>
+    ${byGame.size ? `<div class="calendar-detail-games">${[...games.values()].filter(({ game }) => byGame.has(game.id)).map(({ game, index }) =>
+      `<section class="calendar-detail-game" style="--game-color:${colors[index % colors.length]}">
+        <h3>${dot(index)}${escape(gameName(game))}</h3>
+        ${entryList(state, byGame.get(game.id))}
+      </section>`).join('')}</div>`
+      : `${games.has(gameId) ? `<p class="calendar-game-name">${escape(gameName(games.get(gameId).game))}</p>` : ''}${entryList(state, [])}`}
+    </section></section>`;
 }

@@ -1,6 +1,6 @@
 # 데이터 출처 조사
 
-아래는 게임별 퍼블리셔의 공식 사이트 후보입니다. 현재 환경에서 2026년 11월 30일 접근을 시도했으나 프록시의 CONNECT 요청이 HTTP 403으로 종료됐습니다. 사이트 응답, 공지 페이지 경로, 지역 리디렉션, 이용 조건은 추가 확인이 필요합니다.
+아래는 게임별 퍼블리셔의 공식 사이트입니다. 초기 클라우드 조회에서는 프록시의 CONNECT 요청이 HTTP 403으로 종료됐습니다. 이후 Windows에서 이미지 출처 페이지를 확인했습니다. 공식 공개 피드와 자동 연동 조건은 추가 확인이 필요합니다.
 
 | 게임 | 공식 홈페이지 후보 | 공지·이벤트 자동 연동 판단 |
 | --- | --- | --- |
@@ -20,3 +20,54 @@
 Phase 1에서 위 다섯 홈페이지를 재조회했으나 모두 프록시 CONNECT 403을 받았습니다. 붕괴: 스타레일, 이환, 원신, 명조, 젠레스 존 제로 모두 공식 공지 원문, 버전·픽업 이력, 이미지 라이선스와 자동 연동을 확인하지 못했습니다. 검증 데이터는 현재 0건입니다.
 
 접근 가능한 환경에서 게임별 최신 공식 공지부터 버전 기간·현지 시각, 캐릭터·장비의 공식 한국어 이름, 신규·복각 및 공지 링크를 확인합니다. 한국 공식 자료가 부족하면 공식 타 지역 자료의 적용 범위를 명시합니다. 한정된 이력은 최초 출시·복각 수가 검증된 범위만 표시합니다. 등록 방식은 검증된 JSON 우선이며 허용된 공개 피드가 확인된 게임에만 제공자를 연결합니다.
+
+## 기존 사용자 상품
+
+상품 비교 화면에서 이전에 기록한 사용자 확인 상품은 과금 기록용 목록에서 사용할 수 있습니다. 사용자 가격·수령량과 출처는 브라우저에 저장됩니다.
+
+## 과금 기록용 상점 상품
+
+2026년 11월 30일 한국 PlayStation Store의 추가 콘텐츠에서 게임별 기본 재화 상품 6개씩 가격과 수량을 확인했습니다. 할인과 첫 충전 보너스는 계정마다 달라질 수 있어 실제 거래에서 직접 입력합니다. 공식 웹 충전센터는 확인 링크를 제공하며 웹과 모바일 가격은 자동으로 불러오지 않습니다.
+
+- [붕괴: 스타레일](https://store.playstation.com/ko-kr/product/EP7476-PPSA08458_00-OSSIEESTARRAIL00) · [이환](https://store.playstation.com/ko-kr/product/UB1244-PPSA26558_00-PWRDNTEGB0000000) · [원신](https://store.playstation.com/ko-kr/product/EP6261-PPSA02584_00-OSRELSIEEGENSHIN)
+- [명조:워더링 웨이브](https://store.playstation.com/ko-kr/product/EB1238-PPSA24686_00-0625573803756286) · [젠레스 존 제로](https://store.playstation.com/ko-kr/product/EP7711-PPSA20599_00-OSSIEEZENLESS000)
+- 원신 공월 축복은 한국 PlayStation Store 가격과 즉시 지급 재화를 사용합니다. 일별 원석은 접속 수령 조건을 표시합니다. 진주 기행과 진주의 노래는 한국 App Store 가격을 사용하고 시즌 레벨별 보상 조건을 표시합니다. [공월 축복](https://store.playstation.com/ko-kr/product/EP6261-PPSA02584_00-YSPS5BLESSTIER05) · [한국 App Store](https://apps.apple.com/kr/app/id1517783697)
+- 스타레일 오래된 꿈은 공식 상품 설명의 일반·첫 충전 지급량을 구분합니다. 6,480개 상품은 일반 충전 총 8,080개, 첫 충전 총 12,960개입니다. 980개 상품은 한국과 동일 상품의 해외 설명에서 일반 지급량이 달라 직접 입력을 받습니다. [6,480개](https://store.playstation.com/ko-kr/product/EP7476-PPSA08458_00-HSRPSVC6THTIER60) · [980개 한국](https://store.playstation.com/ko-kr/product/EP7476-PPSA08458_00-HSRPSVC3RDTIER15) · [980개 싱가포르](https://store.playstation.com/en-sg/product/EP7476-PPSA08458_00-HSRPSVC3RDTIER15)
+
+## 월정액과 시즌패스 추가 확인
+
+2026년 11월 30일 공식 상점의 한국 원화 가격과 게임 공지를 확인했습니다. 명예 헌터 보급, 유니버스 스페셜 채널, 리두 펀드 프리미엄 플랜은 상품이 확인됐으며 결제 금액은 직접 입력합니다.
+
+- 스타레일 열차 보급 허가증과 무명객의 영광·휘장. [PlayStation Store](https://store.playstation.com/ko-kr/product/EP7476-PPSA08458_00-HSRPSMC000TIER05) · [한국 App Store](https://apps.apple.com/kr/app/id1599719154)
+- 이환 이상 수정 채굴증과 정예·명예 헌터 보급. [한국 App Store](https://apps.apple.com/kr/app/id6754593077) · [이환 1.5 공지](https://nte.perfectworld.com/kr/article/news/gamenews/20261109/264952.html)
+- 명조 달빛 관측 카드와 유니버스·유니버스 스페셜 채널. [PlayStation Store](https://store.playstation.com/ko-kr/product/EB1238-PPSA24686_00-0039297268247085) · [한국 App Store](https://apps.apple.com/kr/app/id6475033368) · [공식 채널 안내](https://wutheringwaves.kurogames.com/en/main/news/detail/3075)
+- 젠레스 존 제로 로프넷 회원과 리두 펀드 성장·프리미엄 플랜. [PlayStation Store](https://store.playstation.com/ko-kr/product/EP7711-PPSA20599_00-NAPPS5VIPUSD0499) · [한국 App Store](https://apps.apple.com/kr/app/id1606356401?platform=vision) · [리두 펀드 안내](https://zenless.hoyoverse.com/m/ko-kr/news/164756)
+
+## 퀘스트 체크
+
+2026년 11월 30일 공식 안내에서 확인한 항목을 적용하고 개별 출처를 화면에 표시합니다. 기본 일퀘 보상은 게임별 한 항목입니다. 주간·격주·월간 체크는 기기 날짜를 기준으로 계산합니다.
+
+### 한국 PC 게임 4종
+
+- 메이플스토리의 아케인리버·그란디스 일일 퀘스트, 주간 콘텐츠·보스·에픽 던전을 확인했습니다. 주간 보스와 에픽 던전은 목요일 기준입니다. 특별 보급 패스 49,800 넥슨캐시, 코디 컬렉션 9,900 넥슨캐시, 심볼 일일 퀵패스 200 메이플포인트를 표시합니다. [일일·주간 콘텐츠](https://maplestory.nexon.com/news/update/806) · [에픽 던전](https://maplestory.nexon.com/news/update/750) · [상품 공지](https://maplestory.nexon.com/news/update/816)
+- 발로란트의 일일 보너스와 주간 임무, VP 충전과 프리미엄 배틀패스를 확인했습니다. 한국 PC 공개 원화 가격표를 확보하지 못해 금액을 직접 입력합니다. [진행도 안내](https://playvalorant.com/ko-kr/news/game-updates/progression-update-explainer-faq/) · [결제 안내](https://playvalorant.com/ko-kr/news/announcements/kr-valorant-payment-change-20230628/)
+- PUBG: 배틀그라운드의 일일 미션은 활성 패스·이벤트에 맞춰 체크합니다. 주간 보급은 수요일 기준입니다. 카카오 PC G-Coin 6종은 11월 30일 적용 원화 가격을 사용하며 12월 정기 업데이트의 가격 조정 공지를 안내합니다. Steam 원화는 직접 입력하고 PGC 2026 패스는 공지의 달러 가격만 참고로 표시합니다. [주간 보급](https://pubg.com/ko/news/8725) · [카카오 가격](https://bbs-pub.kakaogames.com/gaia/do/pubg/notice/read?articleId=4426&bbsId=PN001) · [PGC 패스](https://pubg.com/ko/news/11425)
+- EA SPORTS FC Online의 미션 허브 일일·주간 미션과 웹 상점 FC 4종을 확인했습니다. 웹 상점의 넥슨캐시 가격과 실제 원화 결제액을 구분합니다. [미션 공지](https://fconline.nexon.com/news/notice/view?n4ArticleSN=6395) · [FC 웹 상점](https://shop.fconline.nexon.com/Shop/View?strPid=519224)
+
+- 붕괴: 스타레일의 통합 포인트, 전쟁의 여운 보상, 무명객의 공훈 임무는 주간으로 표시합니다. 잔화 교환은 월간, 이상 중재는 버전별입니다. [통합 포인트](https://www.hoyolab.com/article/44548609) · [전쟁의 여운](https://www.hoyolab.com/article/47375599) · [무명객의 공훈](https://www.hoyolab.com/article/47351677) · [잔화 교환](https://sr.mihoyo.com/news/154424)
+- 스타레일의 종말의 환영·허구 이야기·혼돈의 기억은 공식 회차별로 표시합니다. 혼돈의 기억 「적자생존」은 11월 2일~12월 14일 갱신 전, 「칠흑의 잔음」은 12월 14일~1월 25일 갱신 전입니다. [4.6 공식 공지](https://hsr.hoyoverse.com/en-us/news/166468) · [4.7 공식 공지](https://www.hoyolab.com/article/47394097?lang=ko-kr)
+- 원신은 토벌·주간 목표와 월간 콘텐츠를 구분합니다. 나선 비경은 16일, 현실 속 환상극은 1일에 체크 주기가 바뀝니다. [HoYoverse 도움말](https://support.hoyoverse.com/hc/en-us/articles/50333950598553-When-does-the-Spiral-Abyss-reset-and-what-are-the-rewards)
+- 이환은 배구 스타 주간 경기를, 명조는 주간 도전과 공식 공지에서 주간으로 분류한 콘텐츠를 제공합니다. [이환 점검 공지](https://nte.perfectworld.com/en/article/news/gamenews/20260908/263947.html) · [명조 업데이트](https://wutheringwaves.kurogames.com/en/main/news/detail/5571)
+- 젠레스 존 제로는 뉴에리두 주간·제로 공동 의뢰, 격주 시유 방어전·위험한 강습전, 월간 신호 상점 교환을 제공합니다. [주간·격주 공지](https://www.hoyolab.com/article/35654082) · [월간 교환 공지](https://www.hoyolab.com/article/45488578)
+
+## 게임 목록 이미지
+
+2026년 11월 30일 각 페이지의 공개 공유 이미지(`og:image`)를 확인했습니다. 앱은 이미지 원본을 요청할 때 참조 페이지 주소를 보내지 않습니다. 원본에 연결할 수 없는 경우 기존 로컬 일러스트를 표시합니다.
+
+| 게임 | 공식 이미지 출처 |
+| --- | --- |
+| 붕괴: 스타레일 | [HoYoverse 한국 공식 사이트](https://hsr.hoyoverse.com/ko-kr/) |
+| 이환 | [이환 한국 공식 홈페이지](https://nte.perfectworld.com/kr/) |
+| 원신 | [HoYoverse 원신 뉴스](https://genshin.hoyoverse.com/ko/news) |
+| 명조:워더링 웨이브 | [PlayStation 한국 공식 게임 페이지](https://www.playstation.com/ko-kr/games/wuthering-waves/) |
+| 젠레스 존 제로 | [PlayStation 한국 공식 게임 페이지](https://www.playstation.com/ko-kr/games/zenless-zone-zero/) |

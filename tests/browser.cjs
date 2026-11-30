@@ -15,6 +15,7 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(baseURL);
+<<<<<<< HEAD
     assert.ok(await page.evaluate(async () => {
       const image = new Image();
       image.src = './assets/worlds.webp';
@@ -22,6 +23,14 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
       return image.naturalWidth > 0;
     }));
     assert.equal(await page.locator('.cards .game').count(), 5);
+=======
+    await page.evaluate(async () => {
+      const image = new Image();
+      image.src = './assets/worlds.webp';
+      await image.decode();
+    });
+    assert.equal(await page.locator('.cards .game').count(), 9);
+>>>>>>> 9402ba8 (gameadd)
     assert.match(await page.locator('.wallet').innerText(), /₩0/);
     const menu = page.getByRole('navigation');
     const dialog = page.getByRole('dialog');
@@ -58,6 +67,24 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     await page.reload();
     await page.getByRole('link', { name: /직접 등록 게임/ }).waitFor();
     await page.getByRole('link', { name: /붕괴: 스타레일/ }).click();
+    const daily = page.locator('[data-quest=daily]');
+    const todayQuest = page.locator('[data-quest-date][aria-current=date]');
+    await daily.click();
+    await page.locator('[data-quest=hsr-points]').click();
+    assert.equal(await todayQuest.count(), 0);
+    await page.getByRole('button', { name: '완료 확인' }).click();
+    await page.getByRole('heading', { name: '일퀘 완료 달력' }).waitFor();
+    assert.equal(await todayQuest.getAttribute('aria-pressed'), 'true');
+    await page.getByText('화폐 전쟁 · 시뮬레이션 우주 통합 포인트', { exact: true }).waitFor();
+    await page.getByRole('button', { name: '이전 일퀘 달' }).click();
+    const pastQuest = page.locator('[data-quest-date]').first();
+    page.once('dialog', confirmation => confirmation.accept());
+    await pastQuest.click();
+    assert.equal(await pastQuest.getAttribute('aria-pressed'), 'true');
+    await page.reload();
+    assert.equal(await todayQuest.getAttribute('aria-pressed'), 'true');
+    await page.getByRole('link', { name: '과금 내역', exact: true }).click();
+    await page.getByRole('heading', { name: '내 과금 내역' }).waitFor();
     await page.getByRole('button', { name: '게임 설정' }).click();
     await dialog.getByLabel('플레이 상태').selectOption('플레이 종료');
     await save();
@@ -100,6 +127,7 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     await dialog.getByLabel('금액 (원)').fill('2000');
     await save();
     await page.locator('.entry-list').getByText('달력 결제').waitFor();
+    await page.locator('.calendar-detail-game').getByRole('heading', { name: '붕괴: 스타레일' }).waitFor();
     assert.match(await chosen.getAttribute('aria-label'), /결제 1건, 총결제 ₩2,000/);
     await page.getByRole('button', { name: '수정' }).click();
     await dialog.getByLabel('거래 구분').selectOption('refund');
@@ -115,11 +143,21 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     await page.getByRole('button', { name: '다음 달' }).click();
     await page.getByRole('button', { name: '오늘', exact: true }).click();
     assert.equal(await page.locator('[aria-current=date]').getAttribute('aria-pressed'), 'true');
+    await menu.getByRole('link', { name: '내 게임' }).click();
+    await page.locator('main').getByRole('link', { name: /붕괴: 스타레일/ }).click();
+    assert.equal(await page.getByRole('link', { name: '상품 비교' }).count(), 0);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+    await page.getByRole('button', { name: '다크 모드로 전환' }).click();
+    await page.reload();
+    await page.getByRole('button', { name: '화이트 모드로 전환' }).waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    await page.getByRole('button', { name: '화이트 모드로 전환' }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     for (const name of ['홈', '내 게임', '게임 정보', '과금 관리', '캘린더']) {
       await menu.getByRole('link', { name, exact: true }).click();
       await menu.getByRole("link", { name, exact: true }).and(menu.locator("[aria-current=page]")).waitFor();
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), name);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), name);
     }
     if (captures) await page.screenshot({ path: captures + '/mobile.png', fullPage: true });
     assert.deepEqual(errors, []);
