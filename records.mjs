@@ -1,0 +1,72 @@
+import { games } from './data.mjs';
+import { localDate, platforms, statuses, totals, types } from './domain.mjs';
+
+export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+export const won = new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' });
+export const money = amount => won.format(amount);
+export const gameName = (record, catalog = games) => record.name || catalog.find(game => game.id === record.catalogId)?.name || '게임';
+const option = (value, label, current) => `<option value="${escape(value)}"${value === current ? ' selected' : ''}>${escape(label)}</option>`;
+const options = (values, current) => values.map(value => option(value, value, current)).join('');
+const gameOptions = (state, current) => state.userGames.map(game => option(game.id, gameName(game), current)).join('');
+const action = (command, label, id = '') => `<button type="button" class="button" data-action="${command}" data-id="${escape(id)}">${label}</button>`;
+export const addPayment = id => action('entry', '과금 기록 추가', id);
+
+export function library(state) {
+  return `<div class="page-heading"><h1>내 게임</h1>${action('game', '게임 추가')}</div>
+    ${state.userGames.length ? `<div class="record-grid">${state.userGames.map(game => `<a class="record-card" href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>`).join('')}</div>`
+    : '<p class="empty">등록한 게임이 없습니다. 게임 추가에서 목록 선택 또는 직접 등록을 할 수 있습니다.</p>'}`;
+}
+
+export function summary(entries, options) {
+  const { paid, refunded, net } = totals(entries, options);
+  return `<dl class="metrics"><div><dt>총결제</dt><dd>${money(paid)}</dd></div><div><dt>환불</dt><dd>${money(refunded)}</dd></div><div><dt>순지출</dt><dd>${money(net)}</dd></div></dl>`;
+}
+
+export function entryList(state, entries, editable = true) {
+  if (!entries.length) return '<p class="empty">표시할 과금 기록이 없습니다.</p>';
+  return `<ul class="entry-list">${[...entries].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).map(entry => {
+    const name = gameName(state.userGames.find(game => game.id === entry.gameId) || {});
+    const refund = entry.kind === 'refund';
+    return `<li><div><strong>${escape(entry.name)}</strong><small>${escape(name)} · ${escape(entry.date)} · ${escape(entry.type)} · ${escape(entry.platform)}${refund ? ' · 환불' : ''}</small>${entry.memo ? `<small class="record-memo">${escape(entry.memo)}</small>` : ''}</div>
+      <span class="${refund ? 'refund' : ''}">${money(refund ? -entry.amount : entry.amount)}</span>
+      ${editable ? `<div class="entry-actions">${action('edit-entry', '수정', entry.id)}${action('delete-entry', '삭제', entry.id)}</div>` : ''}</li>`;
+  }).join('')}</ul>`;
+}
+
+export function spending(state, filters) {
+  const entries = state.transactions.filter(entry => (!filters.gameId || entry.gameId === filters.gameId)
+    && (!filters.month || entry.date.startsWith(filters.month + '-')) && (!filters.type || entry.type === filters.type));
+  return `<div class="page-heading"><h1>과금 관리</h1>${state.userGames.length ? addPayment() : action('game', '게임 먼저 추가')}</div>
+    <div class="field-filters"><label>게임<select data-ledger="gameId">${option('', '모든 게임', filters.gameId)}${gameOptions(state, filters.gameId)}</select></label>
+    <label>월<input type="month" data-ledger="month" value="${escape(filters.month)}"></label>
+    <label>구매 유형<select data-ledger="type">${option('', '모든 유형', filters.type)}${options(types, filters.type)}</select></label>
+    <button class="button secondary" data-reset-ledger>초기화</button></div>
+    ${summary(entries)}${entryList(state, entries)}`;
+}
+
+const form = (mode, fields, id) => `<form data-form="${mode}" data-id="${escape(id)}" class="record-form">${fields}
+  <p class="form-error" role="alert" hidden></p>
+  <div class="form-actions"><button type="button" class="button secondary" data-close>취소</button><button class="button" type="submit">${mode === 'delete' ? '삭제' : '저장'}</button></div></form>`;
+
+export function gameForm(state, catalogId = '', record) {
+  const available = games.filter(game => !state.userGames.some(item => item.catalogId === game.id));
+  return form('game', `${record ? '' : `<label>게임 선택<select name="catalogId"><option value="">직접 등록</option>${available.map(game => option(game.id, game.name, catalogId)).join('')}</select></label>`}
+    <label data-custom-name>게임 이름<input name="name" maxlength="80" value="${escape(record?.name)}"></label>
+    <label>플레이 상태<select name="status">${options(statuses, record?.status || statuses[0])}</select></label>`, record?.id);
+}
+
+export function entryForm(state, gameId, entry, selectedDate) {
+  return form('entry', `<div class="form-grid">
+    <label>게임<select name="gameId" required>${gameOptions(state, entry?.gameId || gameId)}</select></label>
+    <label>결제·환불일<input type="date" name="date" required max="${localDate()}" value="${escape(entry?.date || selectedDate || localDate())}"></label>
+    <label>상품명<input name="name" required maxlength="100" value="${escape(entry?.name)}"></label>
+    <label>금액 (원)<input name="amount" type="number" inputmode="numeric" min="1" max="999999999" step="1" required value="${escape(entry?.amount)}"></label>
+    <label>거래 구분<select name="kind">${option('payment', '결제', entry?.kind)}${option('refund', '환불', entry?.kind)}</select></label>
+    <label>결제 플랫폼<select name="platform">${options(platforms, entry?.platform || '기타')}</select></label>
+    <label>구매 유형<select name="type">${options(types, entry?.type || '기타')}</select></label>
+    <label>획득 재화<input name="reward" maxlength="80" value="${escape(entry?.reward)}"></label>
+    <label>만족도<select name="rating">${option('', '미선택', entry?.rating)}${options(['만족', '보통', '후회'], entry?.rating)}</select></label></div>
+    <label>메모<textarea name="memo" maxlength="400" rows="2">${escape(entry?.memo)}</textarea></label>`, entry?.id);
+}
+
+export const deleteForm = entry => form('delete', `<p>‘${escape(entry.name)}’ 기록을 삭제하시겠습니까?</p>`, entry.id);

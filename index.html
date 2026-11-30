@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>겜계부 · Game Wallet</title>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header class="site">
+<div class="shell top">
+<a class="brand" href="#home"><span class="mark" aria-hidden="true">G</span><span>Game<span class="accent">Wallet</span><small>겜계부</small></span></a>
+<nav class="modes" aria-label="주요 메뉴">
+<a href="#home">홈</a><a href="#library">내 게임</a><a href="#catalog">게임 정보</a><a href="#spending">과금 관리</a><a href="#calendar">캘린더</a>
+</nav>
+<label class="search"><span aria-hidden="true">⌕</span><input type="search" placeholder="게임 검색" aria-label="게임 검색"></label>
+</div>
+</header>
+<p class="shell storage-warning" id="storage-warning" role="alert" hidden></p>
+<main class="shell" id="main"></main>
+<footer class="shell footer"><span>겜계부 / Game Wallet</span><span>개인 기록은 이 브라우저에 저장됩니다</span></footer>
+<dialog aria-labelledby="dialog-title"></dialog>
+</body>
+</html>

@@ -1,0 +1,123 @@
+const assert = require('node:assert/strict');
+const { mkdir } = require('node:fs/promises');
+const { test } = require('node:test');
+const { chromium } = require('playwright');
+
+const baseURL = process.env.GAME_WALLET_URL || 'http://127.0.0.1:5173';
+const captures = process.env.GAME_WALLET_CAPTURES;
+
+test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로컬 상태를 복원한다', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const image = page.waitForResponse(response => response.url().endsWith('/assets/worlds.webp'));
+    await page.goto(baseURL);
+    assert.equal((await image).status(), 200);
+    assert.equal(await page.locator('.cards .game').count(), 5);
+    assert.match(await page.locator('.wallet').innerText(), /₩0/);
+    const menu = page.getByRole('navigation');
+    const dialog = page.getByRole('dialog');
+    const save = () => dialog.getByRole('button', { name: '저장' }).click();
+    const money = (amount, target) => page.locator(target).getByText(amount, { exact: true }).waitFor();
+    const entry = async (name, amount, kind = 'payment') => {
+      await page.getByRole('button', { name: '과금 기록 추가' }).click();
+      await dialog.getByLabel('상품명').fill(name);
+      await dialog.getByLabel('금액 (원)').fill(amount);
+      await dialog.getByLabel('거래 구분').selectOption(kind);
+      await save();
+    };
+    await page.getByRole('searchbox').fill('스타레일');
+    assert.equal(await page.locator('.game').count(), 1);
+    await page.getByRole('link', { name: /붕괴: 스타레일.*턴제/ }).click();
+    await page.getByRole('heading', { name: '붕괴: 스타레일' }).waitFor();
+    assert.match(await page.getByRole('link', { name: '공식 사이트 ↗' }).getAttribute('href'), /^https:/);
+    await page.getByRole('button', { name: '내 게임에 추가' }).click();
+    await save();
+    await page.getByRole('heading', { name: '내 과금 내역' }).waitFor();
+    await entry('<테스트 패스>', '15000');
+    await money('₩15,000', '.metrics div:last-child');
+    await entry('<테스트 패스>', '15000');
+    assert.match(await dialog.getByRole('alert').innerText(), /같은 기록/);
+    await dialog.getByRole('button', { name: '취소' }).click();
+    await entry('부분 환불', '3000', 'refund');
+    await money('₩12,000', '.metrics div:last-child');
+
+    await menu.getByRole('link', { name: '내 게임' }).click();
+    await page.getByRole('button', { name: '게임 추가' }).click();
+    await dialog.getByLabel('게임 이름').fill('직접 등록 게임');
+    await save();
+    await page.getByRole('link', { name: /직접 등록 게임/ }).waitFor();
+    await page.reload();
+    await page.getByRole('link', { name: /직접 등록 게임/ }).waitFor();
+    await page.getByRole('link', { name: /붕괴: 스타레일/ }).click();
+    await page.getByRole('button', { name: '게임 설정' }).click();
+    await dialog.getByLabel('플레이 상태').selectOption('플레이 종료');
+    await save();
+    await money('₩12,000', '.metrics div:last-child');
+    await page.locator('main').getByText('플레이 종료', { exact: true }).waitFor();
+
+    await menu.getByRole('link', { name: '과금 관리' }).click();
+    const transaction = page.locator('.entry-list li', { hasText: '<테스트 패스>' });
+    await transaction.getByRole('button', { name: '수정' }).click();
+    await dialog.getByLabel('금액 (원)').fill('18000');
+    await dialog.getByLabel('구매 유형').selectOption('시즌패스');
+    await save();
+    await money('₩15,000', '.metrics div:last-child');
+    await page.locator('[data-ledger=type]').selectOption('시즌패스');
+    assert.equal(await page.locator('.entry-list li').count(), 1);
+    await page.getByRole('button', { name: '초기화' }).click();
+    await page.locator('.entry-list li', { hasText: '부분 환불' }).getByRole('button', { name: '삭제' }).click();
+    await dialog.getByRole('button', { name: '삭제' }).click();
+    await money('₩18,000', '.metrics div:last-child');
+    await page.reload();
+    await transaction.waitFor();
+    assert.equal(await page.locator('.entry-list li').count(), 1);
+
+    await page.getByRole('searchbox').clear();
+    await menu.getByRole('link', { name: '홈', exact: true }).click();
+    await money('₩18,000', '.wallet .amount');
+    if (captures) {
+      await mkdir(captures, { recursive: true });
+      await page.screenshot({ path: captures + '/home.png', fullPage: true });
+    }
+    await menu.getByRole('link', { name: '캘린더', exact: true }).click();
+    await page.getByRole('heading', { name: '과금 캘린더' }).waitFor();
+    await page.getByRole('button', { name: '이전 달' }).click();
+    const chosen = page.locator('[data-date$="-15"]');
+    const date = await chosen.getAttribute('data-date');
+    await chosen.click();
+    await page.getByRole('button', { name: '선택한 날에 과금 추가' }).click();
+    assert.equal(await dialog.getByLabel('결제·환불일').inputValue(), date);
+    await dialog.getByLabel('상품명').fill('달력 결제');
+    await dialog.getByLabel('금액 (원)').fill('2000');
+    await save();
+    await page.locator('.entry-list').getByText('달력 결제').waitFor();
+    assert.match(await chosen.getAttribute('aria-label'), /결제 1건, 총결제 ₩2,000/);
+    await page.getByRole('button', { name: '수정' }).click();
+    await dialog.getByLabel('거래 구분').selectOption('refund');
+    await save();
+    assert.match(await chosen.getAttribute('aria-label'), /결제 0건, 총결제 ₩0, 환불 ₩2,000/);
+    await page.locator('[data-calendar-game]').selectOption({ label: '직접 등록 게임' });
+    assert.match(await chosen.getAttribute('aria-label'), /환불 ₩0/);
+    await page.locator('[data-calendar-game]').selectOption('');
+    if (captures) await page.screenshot({ path: captures + '/calendar.png', fullPage: true });
+    await page.getByRole('button', { name: '삭제', exact: true }).click();
+    await dialog.getByRole('button', { name: '삭제' }).click();
+    assert.match(await chosen.getAttribute('aria-label'), /환불 ₩0/);
+    await page.getByRole('button', { name: '다음 달' }).click();
+    await page.getByRole('button', { name: '오늘', exact: true }).click();
+    assert.equal(await page.locator('[aria-current=date]').getAttribute('aria-pressed'), 'true');
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const name of ['홈', '내 게임', '게임 정보', '과금 관리', '캘린더']) {
+      await menu.getByRole('link', { name, exact: true }).click();
+      await menu.getByRole("link", { name, exact: true }).and(menu.locator("[aria-current=page]")).waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth), name);
+    }
+    if (captures) await page.screenshot({ path: captures + '/mobile.png', fullPage: true });
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
