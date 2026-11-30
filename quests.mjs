@@ -83,6 +83,24 @@ export function toggleDailyCheck(game, date) {
   game.dailyChecks = [...dates].sort();
 }
 
+const completionKey = item => item.id + '/' + item.period;
+
+export function questCompletionsOn(game, date) {
+  const history = (game.questHistory || []).filter(item => item.date === date)
+    .map(item => ({ key: completionKey(item), name: item.name + ' 완료' }));
+  return dailyChecks(game).has(date) ? [{ key: 'daily', name: '일퀘 완료' }, ...history] : history;
+}
+
+export function deleteQuestCompletions(game, date, keys) {
+  if (keys.has('daily') && dailyChecks(game).has(date)) toggleDailyCheck(game, date);
+  if (!game.questHistory) return;
+  game.questHistory = game.questHistory.filter(item => {
+    if (item.date !== date || !keys.has(completionKey(item))) return true;
+    if (game.questChecks?.[item.id] === item.period) delete game.questChecks[item.id];
+    return false;
+  });
+}
+
 const calendarNames = { 'hsr-points': '주간퀘(화폐전쟁)', 'hsr-fiction': '허구', 'hsr-shadow': '종말', 'hsr-chaos': '혼돈의 기억' };
 
 export function setQuestCompletion(game, quest, checked, date) {

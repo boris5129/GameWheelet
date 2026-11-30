@@ -15,22 +15,13 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(baseURL);
-<<<<<<< HEAD
     assert.ok(await page.evaluate(async () => {
       const image = new Image();
       image.src = './assets/worlds.webp';
       await image.decode();
       return image.naturalWidth > 0;
     }));
-    assert.equal(await page.locator('.cards .game').count(), 5);
-=======
-    await page.evaluate(async () => {
-      const image = new Image();
-      image.src = './assets/worlds.webp';
-      await image.decode();
-    });
     assert.equal(await page.locator('.cards .game').count(), 9);
->>>>>>> 9402ba8 (gameadd)
     assert.match(await page.locator('.wallet').innerText(), /₩0/);
     const menu = page.getByRole('navigation');
     const dialog = page.getByRole('dialog');
@@ -74,15 +65,17 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     assert.equal(await todayQuest.count(), 0);
     await page.getByRole('button', { name: '완료 확인' }).click();
     await page.getByRole('heading', { name: '일퀘 완료 달력' }).waitFor();
-    assert.equal(await todayQuest.getAttribute('aria-pressed'), 'true');
+    assert.match(await todayQuest.innerText(), /일퀘 완료/);
     await page.getByText('화폐 전쟁 · 시뮬레이션 우주 통합 포인트', { exact: true }).waitFor();
     await page.getByRole('button', { name: '이전 일퀘 달' }).click();
     const pastQuest = page.locator('[data-quest-date]').first();
-    page.once('dialog', confirmation => confirmation.accept());
-    await pastQuest.click();
-    assert.equal(await pastQuest.getAttribute('aria-pressed'), 'true');
+    assert.equal(await pastQuest.isDisabled(), true);
     await page.reload();
-    assert.equal(await todayQuest.getAttribute('aria-pressed'), 'true');
+    await todayQuest.click();
+    await dialog.getByLabel('일퀘 완료', { exact: true }).check();
+    await dialog.getByRole('button', { name: '삭제' }).click();
+    assert.doesNotMatch(await todayQuest.innerText(), /일퀘 완료/);
+    assert.match(await todayQuest.innerText(), /화폐전쟁.*완료/);
     await page.getByRole('link', { name: '과금 내역', exact: true }).click();
     await page.getByRole('heading', { name: '내 과금 내역' }).waitFor();
     await page.getByRole('button', { name: '게임 설정' }).click();

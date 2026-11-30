@@ -185,7 +185,11 @@ dialog{width:min(560px,calc(100% - 26px));max-height:calc(100dvh - 30px)}
 .quest-day-label,.quest-day-payment{max-width:100%;overflow-wrap:anywhere}
 .quest-day-label{color:var(--accent)}
 .quest-day-payment{color:#ffc873;font-variant-numeric:tabular-nums}
-.quest-calendar-grid button:disabled,.calendar-heading button:disabled{opacity:.45;cursor:default}
+.quest-calendar-grid button:disabled,.calendar-heading button:disabled{cursor:default}
+.quest-calendar-grid button:disabled:not(.has-entry),.calendar-heading button:disabled{opacity:.55}
+.quest-delete-list{display:grid;gap:10px;min-width:0;border:1px solid var(--line);border-radius:6px}
+.quest-delete-list label{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.quest-delete-list input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:var(--accent)}
 .calendar-heading h3{margin:0}
 .calendar-game-name{margin-bottom:6px;color:var(--accent);font-weight:750;overflow-wrap:anywhere}
 .calendar-detail-games{display:grid;gap:14px}

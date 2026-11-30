@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { totals, validateEntry } from '../domain.mjs';
 import { productError } from '../product-domain.mjs';
 import { readState, updateState } from '../storage.mjs';
-import { dailyChecks, gameQuests, setQuestCompletion, toggleDailyCheck } from '../quests.mjs';
+import { dailyChecks, deleteQuestCompletions, gameQuests, questCompletionsOn, setQuestCompletion, toggleDailyCheck } from '../quests.mjs';
 import { storeProducts } from '../store-products.mjs';
 
 test('상품 목록은 게임별 기본 재화 수량과 한국 콘솔 가격을 제공한다', () => {
@@ -75,6 +75,19 @@ test('퀘스트 달력은 완료 날짜를 유지하고 현재 회차의 취소�
   setQuestCompletion(game, next, true, '2026-11-30');
   setQuestCompletion(game, next, false, '2026-11-30');
   assert.deepEqual(game.questHistory, [{ ...quest, date: '2026-11-25', name: '주간퀘(화폐전쟁)' }]);
+});
+
+test('선택 삭제는 해당 날의 기록만 지우고 다른 회차와 미선택 기록을 보존한다', () => {
+  const game = { dailyChecks: ['2026-11-30'], questChecks: { weekly: '2026-11-30' }, questHistory: [
+    { id: 'weekly', period: '2026-11-23', date: '2026-11-28', name: '주간퀘' },
+    { id: 'weekly', period: '2026-11-30', date: '2026-11-30', name: '주간퀘' }
+  ] };
+  assert.equal(questCompletionsOn(game, '2026-11-30').length, 2);
+  deleteQuestCompletions(game, '2026-11-28', new Set(['daily', 'weekly/2026-11-23']));
+  assert.equal(game.questChecks.weekly, '2026-11-30');
+  deleteQuestCompletions(game, '2026-11-30', new Set(['weekly/2026-11-30']));
+  assert.equal(game.questChecks.weekly, undefined);
+  assert.deepEqual(questCompletionsOn(game, '2026-11-30'), [{ key: 'daily', name: '일퀘 완료' }]);
 });
 
 test('기존에 저장한 사용자 상품의 지급량과 확인 정보를 검사한다', () => {

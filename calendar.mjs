@@ -33,7 +33,7 @@ export function dailyQuestCalendar(game, month, entries) {
   return `<section class="directory" aria-label="일퀘 완료 달력">
     <div class="page-heading"><div><p class="calendar-game-name">${escape(gameName(game))}</p><h2 id="quest-calendar-heading" tabindex="-1">일퀘 완료 달력</h2></div>
     <span class="muted">${days.filter(day => completed.has(day)).length}일 완료</span></div>
-    <p class="quest-period muted">날짜를 눌러 해당 일의 기본 일퀘 보상을 체크하거나 해제하세요.</p>
+    <p class="quest-period muted">완료 기록이 있는 날짜를 눌러 삭제할 항목을 선택하세요.</p>
     <div class="calendar-heading"><button class="button secondary" data-quest-month="-1" data-id="${escape(game.id)}" aria-label="이전 일퀘 달">‹</button>
       <h3>${label}</h3><button class="button secondary" data-quest-month="1" data-id="${escape(game.id)}" aria-label="다음 일퀘 달" ${month >= current ? 'disabled' : ''}>›</button>
       <button class="button secondary" data-quest-month="today" data-id="${escape(game.id)}">이번 달</button></div>
@@ -47,7 +47,7 @@ export function dailyQuestCalendar(game, month, entries) {
         const payment = paid ? money(paid) + ' 과금' : '';
         const description = [day, daily ? '' : '일퀘 미완료', ...labels, payment].filter(Boolean).join(', ');
         return `<button class="calendar-day${labels.length || paid ? ' has-entry' : ''}" data-quest-date="${day}" data-id="${escape(game.id)}"
-          aria-label="${escape(description)}" aria-pressed="${daily}" ${day === today ? 'aria-current="date"' : ''} ${day > today ? 'disabled' : ''}>
+          aria-label="${escape(description)}" ${labels.length ? 'aria-haspopup="dialog"' : 'disabled'} ${day === today ? 'aria-current="date"' : ''}>
           <strong>${Number(day.slice(8))}</strong>
           ${labels.map(text => `<small class="quest-day-label">${escape(text)}</small>`).join('')}
           ${payment ? `<small class="quest-day-payment">${payment}</small>` : ''}</button>`;

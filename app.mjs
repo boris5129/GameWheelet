@@ -1,9 +1,9 @@
-import { calendar, calendarDays, calendarView, dailyQuestCalendar, shiftMonth } from './calendar.mjs';
+import { calendar, calendarView, dailyQuestCalendar, shiftMonth } from './calendar.mjs';
 import { gameImagesCheckedDate, games } from './data.mjs';
 import { readState, updateState } from './storage.mjs';
 import { localDate, statuses, totals, validateEntry } from './domain.mjs';
-import { action, addPayment, deleteForm, entryForm, entryList, entryProducts, escape, gameForm, gameName, library, money, option, personalQuestForm, questControls, spending, summary } from './records.mjs';
-import { dailyChecks, gameQuests, questCheckedDate, setQuestCompletion, toggleDailyCheck, validPersonalQuest } from './quests.mjs';
+import { action, addPayment, deleteForm, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, spending, summary } from './records.mjs';
+import { dailyChecks, deleteQuestCompletions, gameQuests, questCheckedDate, questCompletionsOn, setQuestCompletion, toggleDailyCheck, validPersonalQuest } from './quests.mjs';
 import { officialCheckout } from './store-products.mjs';
 
 const main = document.querySelector('#main');
@@ -245,7 +245,8 @@ function saveGame(data, next, id, timestamp) {
 dialog.addEventListener('submit', event => {
   event.preventDefault();
   const form = event.target;
-  const fields = Object.fromEntries(new FormData(form));
+  const formData = new FormData(form);
+  const fields = Object.fromEntries(formData);
   const generatedId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
   const id = form.dataset.id || generatedId();
   const mode = form.dataset.form;
@@ -253,6 +254,14 @@ dialog.addEventListener('submit', event => {
   const error = form.querySelector('.form-error');
   try {
     state = updateState(next => {
+      if (mode === 'delete-quest-records') {
+        const game = next.userGames.find(item => item.id === id);
+        const keys = new Set(formData.getAll('questCheck'));
+        if (!keys.size) throw new Error('삭제할 완료 기록을 선택하세요.');
+        if (!game) throw new Error('등록된 게임을 찾을 수 없습니다.');
+        deleteQuestCompletions(game, fields.date, keys);
+        return;
+      }
       if (mode === 'quest') {
         const game = next.userGames.find(item => item.id === id);
         if (!game) throw new Error('내 게임에서 다시 시도하세요.');
@@ -282,7 +291,9 @@ dialog.addEventListener('submit', event => {
     const opener = document.activeElement;
     dialog.close();
     render();
-    if (opener) main.querySelector(mode === 'quest' ? '[data-action="quest"]'
+    if (mode === 'delete-quest-records') {
+      (main.querySelector(`[data-quest-date="${CSS.escape(fields.date)}"]:enabled`) || main.querySelector('#quest-calendar-heading'))?.focus();
+    } else if (opener) main.querySelector(mode === 'quest' ? '[data-action="quest"]'
       : '[data-action="entry"], [data-action="game"], [data-action="edit-game"]')?.focus();
   } catch (failure) {
     error.textContent = failure.name === 'Error' ? failure.message : '기록을 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
@@ -374,30 +385,33 @@ main.addEventListener('click', event => {
     (next.disabled ? main.querySelector('[data-quest-month="today"]') : next).focus();
     return;
   }
-  if (button.dataset.removeQuest || button.dataset.questDate) {
-    const removal = button.dataset.removeQuest;
+  if (button.dataset.questDate) {
+    const game = state.userGames.find(item => item.id === button.dataset.id);
     const date = button.dataset.questDate;
-    const checked = button.getAttribute('aria-pressed') === 'true';
-    if (removal && !window.confirm('이 개인 퀘스트와 완료 표시를 삭제하시겠습니까?')) return;
-    if (date && !window.confirm(`${date} 일퀘를 ${checked ? '미완료로 바꿀까요?' : '완료로 표시할까요?'}`)) return;
+    const items = game ? questCompletionsOn(game, date) : [];
+    if (!items.length) return;
+    dialog.innerHTML = `<h2 id="dialog-title">퀘스트 완료 기록 삭제</h2>${form('delete-quest-records', `
+      <input type="hidden" name="date" value="${escape(date)}">
+      <fieldset class="quest-delete-list"><legend>${escape(gameName(game))} · ${escape(date)}</legend>
+        ${items.map(({ key, name }) => `<label><input type="checkbox" name="questCheck" value="${escape(key)}"> ${escape(name)}</label>`).join('')}
+      </fieldset>`, game.id)}`;
+    dialog.showModal();
+    return;
+  }
+  if (button.dataset.removeQuest) {
+    const removal = button.dataset.removeQuest;
+    if (!window.confirm('이 개인 퀘스트와 완료 표시를 삭제하시겠습니까?')) return;
     try {
       state = updateState(next => {
         const game = next.userGames.find(item => item.id === button.dataset.id);
         if (!game) return;
-        if (date) {
-          if (date <= localDate() && calendarDays(questMonth(game.id)).days.includes(date)
-            && dailyChecks(game).has(date) === checked) toggleDailyCheck(game, date);
-          return;
-        }
         game.personalQuests = (game.personalQuests || []).filter(item => item.id !== removal);
         if (game.questChecks) delete game.questChecks[removal];
         if (game.questHistory) game.questHistory = game.questHistory.filter(item => item.id !== removal);
       });
       warning.hidden = true;
       render();
-      const selector = button.dataset.questDate ? `[data-quest-date="${CSS.escape(button.dataset.questDate)}"]`
-        : '[data-action="quest"]';
-      main.querySelector(selector)?.focus();
+      main.querySelector('[data-action="quest"]')?.focus();
     } catch {
       warning.textContent = '퀘스트 체크를 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
       warning.hidden = false;
