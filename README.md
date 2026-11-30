@@ -4,15 +4,17 @@
 
 ## 실행
 
-Windows에서 저장소를 `C:\gov\gameWheelet`에 복제한 뒤 `Start-GameWheelet.bat`을 더블클릭하세요. Python 3이 필요합니다. 실행 창을 열어 두면 앱이 동작하고, Ctrl+C를 누르거나 창을 닫으면 서버가 종료됩니다. 직접 열려면 `http://127.0.0.1:5173/`로 접속하세요. 이전에 다른 주소(예: `localhost`)로 기록을 작성했다면 같은 주소로 접속해야 해당 브라우저 기록을 읽을 수 있습니다.
+Windows에서는 `C:\gov\gameWheelet\index.html`을 더블클릭해 Chrome이나 Edge에서 엽니다. `Start-GameWheelet.bat`을 더블클릭해도 같은 HTML 파일이 기본 브라우저에서 열립니다. macOS와 Linux에서도 프로젝트의 `index.html`을 브라우저에서 직접 열 수 있습니다. HTML과 함께 `styles.css`, `app.browser.js`, `assets/`를 같은 프로젝트 폴더에 두세요.
 
-macOS와 Linux에서는 저장소 루트에서 `python3 launch.py`를 실행하세요. 내 게임에서 목록 선택 또는 직접 등록을 하고, 과금 관리나 캘린더에서 결제·환불을 기록할 수 있습니다.
+과금 기록은 브라우저에 저장됩니다. 기존 HTTP 주소의 기록과 로컬 HTML 파일의 기록은 별도이며, 파일 주소의 저장 지원은 브라우저 설정에 따라 달라집니다.
 
-## 검증
+## 개발 및 검증
 
-Node.js와 Playwright를 사용할 수 있는 환경에서 서버를 실행한 뒤 `node --test tests/domain.mjs tests/browser.cjs`를 실행합니다. Playwright가 준비되지 않은 개발 환경에서는 `npm install --no-save --package-lock=false playwright`와 `npx playwright install chromium`으로 개발 도구를 설치합니다. 기존 Chromium을 쓰려면 `CHROMIUM_PATH`를 지정합니다. `GAME_WALLET_CAPTURES`를 지정하면 스크린샷을 해당 폴더에 저장합니다.
+앱을 사용하는 데 별도 설치는 필요 없습니다. 개발 중 JS 원본을 바꾼 경우 `npm ci`와 `npm run build`로 `app.browser.js`를 갱신합니다. 개발 번들은 저장소에 포함되어 있습니다.
 
-웹 서비스 자체에는 설치할 npm 패키지가 없습니다. 정적 호스팅에는 HTML, CSS, 루트의 ES 모듈과 `assets/`를 함께 올립니다. 상대 경로와 해시 탐색을 사용해 GitHub Pages 프로젝트 경로에서도 호스팅할 수 있도록 구성했습니다.
+Node.js와 Playwright가 준비된 환경에서 `node --test tests/domain.mjs tests/browser.cjs`를 실행하면 로컬 HTML 파일에서 테스트합니다. Playwright가 없다면 `npm install --no-save --package-lock=false playwright`와 `npx playwright install chromium`으로 개발 도구를 설치합니다. 기존 Chromium을 쓰려면 `CHROMIUM_PATH`를 지정합니다. `GAME_WALLET_CAPTURES`에 캡처 경로를, `GAME_WALLET_URL`에 검증할 별도 호스팅 주소를 지정할 수 있습니다.
+
+정적 호스팅에는 `index.html`, `styles.css`, `app.browser.js`, `assets/`를 올립니다.
 
 - [단계와 완료 조건](PROJECT_PLAN.md)
 - [디자인 비교](DESIGN_GUIDE.md)

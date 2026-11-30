@@ -1,9 +1,11 @@
 const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { mkdir } = require('node:fs/promises');
 const { test } = require('node:test');
 const { chromium } = require('playwright');
 
-const baseURL = process.env.GAME_WALLET_URL || 'http://127.0.0.1:5173';
+const baseURL = process.env.GAME_WALLET_URL || pathToFileURL(resolve(__dirname, '../index.html')).href;
 const captures = process.env.GAME_WALLET_CAPTURES;
 
 test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로컬 상태를 복원한다', async () => {
@@ -12,9 +14,13 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    const image = page.waitForResponse(response => response.url().endsWith('/assets/worlds.webp'));
     await page.goto(baseURL);
-    assert.equal((await image).status(), 200);
+    assert.ok(await page.evaluate(async () => {
+      const image = new Image();
+      image.src = './assets/worlds.webp';
+      await image.decode();
+      return image.naturalWidth > 0;
+    }));
     assert.equal(await page.locator('.cards .game').count(), 5);
     assert.match(await page.locator('.wallet').innerText(), /₩0/);
     const menu = page.getByRole('navigation');
