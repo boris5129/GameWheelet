@@ -1,3 +1,4 @@
+import { checkinDates, toggleCheckin } from './checkin.mjs';
 export const questCheckedDate = '2026-11-30';
 
 const genshinMonthly = 'https://support.hoyoverse.com/hc/en-us/articles/50333950598553-When-does-the-Spiral-Abyss-reset-and-what-are-the-rewards';
@@ -88,11 +89,13 @@ const completionKey = item => item.id + '/' + item.period;
 export function questCompletionsOn(game, date) {
   const history = (game.questHistory || []).filter(item => item.date === date)
     .map(item => ({ key: completionKey(item), name: item.name + ' 완료' }));
-  return dailyChecks(game).has(date) ? [{ key: 'daily', name: '일퀘 완료' }, ...history] : history;
+  const checkin = checkinDates(game).has(date) ? [{ key: 'checkin', name: '웹 출석 완료' }] : [];
+  return dailyChecks(game).has(date) ? [{ key: 'daily', name: '일퀘 완료' }, ...checkin, ...history] : [...checkin, ...history];
 }
 
 export function deleteQuestCompletions(game, date, keys) {
   if (keys.has('daily') && dailyChecks(game).has(date)) toggleDailyCheck(game, date);
+  if (keys.has('checkin') && checkinDates(game).has(date)) toggleCheckin(game, date);
   if (!game.questHistory) return;
   game.questHistory = game.questHistory.filter(item => {
     if (item.date !== date || !keys.has(completionKey(item))) return true;

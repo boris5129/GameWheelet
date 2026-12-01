@@ -1,6 +1,7 @@
 import { localDate, totals } from './domain.mjs';
 import { entryList, escape, gameName, money } from './records.mjs';
 import { dailyChecks, gameQuests } from './quests.mjs';
+import { checkinDates } from './checkin.mjs';
 
 export function shiftMonth(month, offset) {
   const [year, number] = month.split('-').map(Number);
@@ -21,6 +22,7 @@ export function dailyQuestCalendar(game, month, entries) {
   const current = today.slice(0, 7);
   const { blanks, days } = calendarDays(month);
   const completed = dailyChecks(game);
+  const checkins = checkinDates(game);
   const spending = calendarStats(entries, month, game.id).days;
   const completions = new Map();
   for (const item of game.questHistory || []) {
@@ -42,7 +44,7 @@ export function dailyQuestCalendar(game, month, entries) {
       ${'<span aria-hidden="true"></span>'.repeat(blanks)}
       ${days.map(day => {
         const daily = completed.has(day);
-        const labels = [...(daily ? ['일퀘 완료'] : []), ...(completions.get(day) || [])];
+        const labels = [...(daily ? ['일퀘 완료'] : []), ...(checkins.has(day) ? ['웹 출석 완료'] : []), ...(completions.get(day) || [])];
         const paid = spending.get(day)?.paid;
         const payment = paid ? money(paid) + ' 과금' : '';
         const description = [day, daily ? '' : '일퀘 미완료', ...labels, payment].filter(Boolean).join(', ');

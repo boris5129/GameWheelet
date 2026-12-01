@@ -2,6 +2,7 @@ import { games } from './data.mjs';
 import { localDate, platforms, statuses, totals, types } from './domain.mjs';
 import { storeProducts } from './store-products.mjs';
 import { cycleLabels, dailyChecks, gameQuests, questCheckedDate } from './quests.mjs';
+import { checkinDates, gameCheckin } from './checkin.mjs';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 export const won = new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' });
@@ -12,6 +13,11 @@ export const options = (values, current) => values.map(value => option(value, va
 export const gameOptions = (state, current) => state.userGames.map(game => option(game.id, gameName(game), current)).join('');
 export const action = (command, label, id = '') => `<button type="button" class="button" data-action="${command}" data-id="${escape(id)}">${label}</button>`;
 export const addPayment = id => action('entry', '과금 기록 추가', id);
+export const checkinLink = (checkin, secondary = false) => `<a class="button${secondary ? ' secondary' : ''}" href="${escape(checkin.url)}" target="_blank" rel="noopener noreferrer">${escape(checkin.label)} ↗</a>`;
+export const checkinToggle = (game, date) => {
+  const done = checkinDates(game).has(date);
+  return `<button type="button" class="button secondary checkin-toggle" data-checkin data-id="${escape(game.id)}" aria-pressed="${done}">오늘 출석 ${done ? '완료' : '표시'}</button>`;
+};
 
 export function questControls(game, editable = false, draft) {
   const quests = gameQuests(game);
@@ -44,8 +50,8 @@ export function personalQuestForm(game) {
 export function library(state) {
   return `<div class="page-heading"><h1>내 게임</h1>${action('game', '게임 추가')}</div>
     ${state.userGames.length ? `<div class="record-grid">${state.userGames.map(game => `<article class="record-card library-card">
-      <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(localDate()) ? '완료' : '미완료'}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
-      <div class="game-entry-shortcut">${addPayment(game.id)}</div></article>`).join('')}</div>`
+      <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(localDate()) ? '완료' : '미완료'}${gameCheckin(game) ? ` · 웹 출석 ${checkinDates(game).has(localDate()) ? '완료' : '미완료'}` : ''}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
+      <div class="game-entry-shortcut">${gameCheckin(game) ? checkinLink(gameCheckin(game), true) : ''}${addPayment(game.id)}</div></article>`).join('')}</div>`
     : '<p class="empty">등록한 게임이 없습니다. 게임 추가에서 목록 선택 또는 직접 등록을 할 수 있습니다.</p>'}`;
 }
 
@@ -85,6 +91,8 @@ export function gameForm(state, catalogId = '', record) {
   return form('game', `${record ? '' : `<label>게임 선택<select name="catalogId"><option value="">직접 등록</option>${available.map(game => option(game.id, game.name, catalogId)).join('')}</select></label>`}
     <label data-custom-name>게임 이름<input name="name" maxlength="80" value="${escape(record?.name)}"></label>
     <label>플레이 상태<select name="status">${options(statuses, record?.status || statuses[0])}</select></label>
+    <label>웹 출석체크 주소 (선택)<input name="checkinUrl" type="url" inputmode="url" maxlength="500" placeholder="https://" value="${escape(record?.checkinUrl)}"></label>
+    <p class="muted field-hint">원신·스타레일·젠레스는 비워 두면 HoYoLAB 공식 출석체크로 연결됩니다. 다른 게임은 출석 이벤트 페이지 주소를 직접 넣으세요.</p>
     ${record ? `<div class="danger-zone"><p class="muted">과금·퀘스트 기록이 없는 게임만 삭제할 수 있습니다. 그만둔 게임은 플레이 종료로 바꾸면 기록이 유지됩니다.</p>
       <button type="button" class="button secondary danger" data-action="delete-game" data-id="${escape(record.id)}">게임 삭제</button></div>` : ''}`, record?.id);
 }
@@ -94,8 +102,9 @@ export function gameRecords(state, game) {
   const products = state.products.filter(product => product.gameId === game.id).length;
   const quests = dailyChecks(game).size + (Array.isArray(game.questHistory) ? game.questHistory.length : 0);
   const personal = Array.isArray(game.personalQuests) ? game.personalQuests.length : 0;
+  const checkins = checkinDates(game).size;
   return [entries.length && `과금 기록 ${entries.length}건 (순지출 ${money(totals(entries).net)})`,
-    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, products && `사용자 확인 상품 ${products}개`].filter(Boolean);
+    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, checkins && `웹 출석 기록 ${checkins}건`, products && `사용자 확인 상품 ${products}개`].filter(Boolean);
 }
 
 export function deleteGameForm(state, game) {

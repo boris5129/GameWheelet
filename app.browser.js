@@ -259,7 +259,62 @@ function storeProducts(catalogId) {
 return { storeCheckedDate, officialCheckout, storeProducts };
 })();
 
+modules["./checkin.mjs"] = (() => {
+const { games } = modules["./data.mjs"];
+
+const checkinCheckedDate = '2026-12-01';
+
+// Official HoYoLAB web daily check-in pages. Other built-in games have no permanent official web check-in page.
+const hoyolab = 'https://act.hoyolab.com';
+const catalogCheckins = {
+  genshin: { url: hoyolab + '/ys/event/signin-sea-v3/index.html?act_id=e202102251931481&lang=ko-kr', label: 'HoYoLAB 출석체크' },
+  hsr: { url: hoyolab + '/bbs/event/signin/hkrpg/index.html?act_id=e202303301540311&lang=ko-kr', label: 'HoYoLAB 출석체크' },
+  zzz: { url: hoyolab + '/bbs/event/signin/zzz/index.html?act_id=e202406031448091&lang=ko-kr', label: 'HoYoLAB 출석체크' },
+};
+const checkinResetNote = 'HoYoLAB 출석은 매일 오전 1시(한국 시간)에 초기화됩니다.';
+
+function validCheckinUrl(value) {
+  if (typeof value !== 'string' || !value || value.length > 500) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+// Returns { url, label, official } or null. A user-entered URL wins over the built-in one.
+function gameCheckin(record, catalogId = record?.catalogId) {
+  if (validCheckinUrl(record?.checkinUrl)) return { url: record.checkinUrl, label: '웹 출석체크', official: false };
+  const builtIn = Object.hasOwn(catalogCheckins, catalogId || '') ? catalogCheckins[catalogId] : null;
+  return builtIn && games.some(game => game.id === catalogId) ? { ...builtIn, official: true } : null;
+}
+
+function checkinDates(game) {
+  return new Set(Array.isArray(game?.checkinDates) ? game.checkinDates.filter(date => typeof date === 'string') : []);
+}
+
+function toggleCheckin(game, date) {
+  const dates = checkinDates(game);
+  if (!dates.delete(date)) dates.add(date);
+  game.checkinDates = [...dates].sort();
+  return dates.has(date);
+}
+
+function setCheckinUrl(game, value) {
+  const url = String(value ?? '').trim();
+  if (!url) {
+    delete game.checkinUrl;
+    return;
+  }
+  if (!validCheckinUrl(url)) throw new Error('출석체크 주소는 https:// 로 시작하는 웹 주소로 입력하세요.');
+  game.checkinUrl = url;
+}
+return { checkinCheckedDate, catalogCheckins, checkinResetNote, validCheckinUrl, gameCheckin, checkinDates, toggleCheckin, setCheckinUrl };
+})();
+
 modules["./quests.mjs"] = (() => {
+const { checkinDates, toggleCheckin } = modules["./checkin.mjs"];
 const questCheckedDate = '2026-11-30';
 
 const genshinMonthly = 'https://support.hoyoverse.com/hc/en-us/articles/50333950598553-When-does-the-Spiral-Abyss-reset-and-what-are-the-rewards';
@@ -350,11 +405,13 @@ const completionKey = item => item.id + '/' + item.period;
 function questCompletionsOn(game, date) {
   const history = (game.questHistory || []).filter(item => item.date === date)
     .map(item => ({ key: completionKey(item), name: item.name + ' 완료' }));
-  return dailyChecks(game).has(date) ? [{ key: 'daily', name: '일퀘 완료' }, ...history] : history;
+  const checkin = checkinDates(game).has(date) ? [{ key: 'checkin', name: '웹 출석 완료' }] : [];
+  return dailyChecks(game).has(date) ? [{ key: 'daily', name: '일퀘 완료' }, ...checkin, ...history] : [...checkin, ...history];
 }
 
 function deleteQuestCompletions(game, date, keys) {
   if (keys.has('daily') && dailyChecks(game).has(date)) toggleDailyCheck(game, date);
+  if (keys.has('checkin') && checkinDates(game).has(date)) toggleCheckin(game, date);
   if (!game.questHistory) return;
   game.questHistory = game.questHistory.filter(item => {
     if (item.date !== date || !keys.has(completionKey(item))) return true;
@@ -428,6 +485,7 @@ const { games } = modules["./data.mjs"];
 const { localDate, platforms, statuses, totals, types } = modules["./domain.mjs"];
 const { storeProducts } = modules["./store-products.mjs"];
 const { cycleLabels, dailyChecks, gameQuests, questCheckedDate } = modules["./quests.mjs"];
+const { checkinDates, gameCheckin } = modules["./checkin.mjs"];
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const won = new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' });
@@ -438,6 +496,11 @@ const options = (values, current) => values.map(value => option(value, value, cu
 const gameOptions = (state, current) => state.userGames.map(game => option(game.id, gameName(game), current)).join('');
 const action = (command, label, id = '') => `<button type="button" class="button" data-action="${command}" data-id="${escape(id)}">${label}</button>`;
 const addPayment = id => action('entry', '과금 기록 추가', id);
+const checkinLink = (checkin, secondary = false) => `<a class="button${secondary ? ' secondary' : ''}" href="${escape(checkin.url)}" target="_blank" rel="noopener noreferrer">${escape(checkin.label)} ↗</a>`;
+const checkinToggle = (game, date) => {
+  const done = checkinDates(game).has(date);
+  return `<button type="button" class="button secondary checkin-toggle" data-checkin data-id="${escape(game.id)}" aria-pressed="${done}">오늘 출석 ${done ? '완료' : '표시'}</button>`;
+};
 
 function questControls(game, editable = false, draft) {
   const quests = gameQuests(game);
@@ -470,8 +533,8 @@ function personalQuestForm(game) {
 function library(state) {
   return `<div class="page-heading"><h1>내 게임</h1>${action('game', '게임 추가')}</div>
     ${state.userGames.length ? `<div class="record-grid">${state.userGames.map(game => `<article class="record-card library-card">
-      <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(localDate()) ? '완료' : '미완료'}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
-      <div class="game-entry-shortcut">${addPayment(game.id)}</div></article>`).join('')}</div>`
+      <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(localDate()) ? '완료' : '미완료'}${gameCheckin(game) ? ` · 웹 출석 ${checkinDates(game).has(localDate()) ? '완료' : '미완료'}` : ''}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
+      <div class="game-entry-shortcut">${gameCheckin(game) ? checkinLink(gameCheckin(game), true) : ''}${addPayment(game.id)}</div></article>`).join('')}</div>`
     : '<p class="empty">등록한 게임이 없습니다. 게임 추가에서 목록 선택 또는 직접 등록을 할 수 있습니다.</p>'}`;
 }
 
@@ -511,6 +574,8 @@ function gameForm(state, catalogId = '', record) {
   return form('game', `${record ? '' : `<label>게임 선택<select name="catalogId"><option value="">직접 등록</option>${available.map(game => option(game.id, game.name, catalogId)).join('')}</select></label>`}
     <label data-custom-name>게임 이름<input name="name" maxlength="80" value="${escape(record?.name)}"></label>
     <label>플레이 상태<select name="status">${options(statuses, record?.status || statuses[0])}</select></label>
+    <label>웹 출석체크 주소 (선택)<input name="checkinUrl" type="url" inputmode="url" maxlength="500" placeholder="https://" value="${escape(record?.checkinUrl)}"></label>
+    <p class="muted field-hint">원신·스타레일·젠레스는 비워 두면 HoYoLAB 공식 출석체크로 연결됩니다. 다른 게임은 출석 이벤트 페이지 주소를 직접 넣으세요.</p>
     ${record ? `<div class="danger-zone"><p class="muted">과금·퀘스트 기록이 없는 게임만 삭제할 수 있습니다. 그만둔 게임은 플레이 종료로 바꾸면 기록이 유지됩니다.</p>
       <button type="button" class="button secondary danger" data-action="delete-game" data-id="${escape(record.id)}">게임 삭제</button></div>` : ''}`, record?.id);
 }
@@ -520,8 +585,9 @@ function gameRecords(state, game) {
   const products = state.products.filter(product => product.gameId === game.id).length;
   const quests = dailyChecks(game).size + (Array.isArray(game.questHistory) ? game.questHistory.length : 0);
   const personal = Array.isArray(game.personalQuests) ? game.personalQuests.length : 0;
+  const checkins = checkinDates(game).size;
   return [entries.length && `과금 기록 ${entries.length}건 (순지출 ${money(totals(entries).net)})`,
-    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, products && `사용자 확인 상품 ${products}개`].filter(Boolean);
+    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, checkins && `웹 출석 기록 ${checkins}건`, products && `사용자 확인 상품 ${products}개`].filter(Boolean);
 }
 
 function deleteGameForm(state, game) {
@@ -569,13 +635,14 @@ function entryForm(state, gameId, entry, selectedDate) {
 }
 
 const deleteForm = entry => form('delete', `<p>‘${escape(entry.name)}’ 기록을 삭제하시겠습니까?</p>`, entry.id);
-return { escape, won, money, gameName, option, options, gameOptions, action, addPayment, questControls, personalQuestForm, library, summary, entryList, spending, form, gameForm, gameRecords, deleteGameForm, entryProducts, entryForm, deleteForm };
+return { escape, won, money, gameName, option, options, gameOptions, action, addPayment, checkinLink, checkinToggle, questControls, personalQuestForm, library, summary, entryList, spending, form, gameForm, gameRecords, deleteGameForm, entryProducts, entryForm, deleteForm };
 })();
 
 modules["./calendar.mjs"] = (() => {
 const { localDate, totals } = modules["./domain.mjs"];
 const { entryList, escape, gameName, money } = modules["./records.mjs"];
 const { dailyChecks, gameQuests } = modules["./quests.mjs"];
+const { checkinDates } = modules["./checkin.mjs"];
 
 function shiftMonth(month, offset) {
   const [year, number] = month.split('-').map(Number);
@@ -596,6 +663,7 @@ function dailyQuestCalendar(game, month, entries) {
   const current = today.slice(0, 7);
   const { blanks, days } = calendarDays(month);
   const completed = dailyChecks(game);
+  const checkins = checkinDates(game);
   const spending = calendarStats(entries, month, game.id).days;
   const completions = new Map();
   for (const item of game.questHistory || []) {
@@ -617,7 +685,7 @@ function dailyQuestCalendar(game, month, entries) {
       ${'<span aria-hidden="true"></span>'.repeat(blanks)}
       ${days.map(day => {
         const daily = completed.has(day);
-        const labels = [...(daily ? ['일퀘 완료'] : []), ...(completions.get(day) || [])];
+        const labels = [...(daily ? ['일퀘 완료'] : []), ...(checkins.has(day) ? ['웹 출석 완료'] : []), ...(completions.get(day) || [])];
         const paid = spending.get(day)?.paid;
         const payment = paid ? money(paid) + ' 과금' : '';
         const description = [day, daily ? '' : '일퀘 미완료', ...labels, payment].filter(Boolean).join(', ');
@@ -810,9 +878,10 @@ const { gameImagesCheckedDate, games } = modules["./data.mjs"];
 const { readRawState, readState, replaceState, resetState, updateState } = modules["./storage.mjs"];
 const { backupFileName, createBackup, parseBackup } = modules["./backup.mjs"];
 const { localDate, statuses, totals, validateEntry } = modules["./domain.mjs"];
-const { action, addPayment, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, spending, summary } = modules["./records.mjs"];
+const { action, addPayment, checkinLink, checkinToggle, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, spending, summary } = modules["./records.mjs"];
 const { dailyChecks, deleteQuestCompletions, gameQuests, questCheckedDate, questCompletionsOn, setQuestCompletion, toggleDailyCheck, validPersonalQuest } = modules["./quests.mjs"];
 const { officialCheckout } = modules["./store-products.mjs"];
+const { checkinCheckedDate, checkinDates, checkinResetNote, gameCheckin, setCheckinUrl, toggleCheckin } = modules["./checkin.mjs"];
 
 const main = document.querySelector('#main');
 const search = document.querySelector('input[type=search]');
@@ -947,6 +1016,7 @@ function homeQuests(userGames, now) {
       return `<a class="record-card home-quest-card" href="#my-game/${encodeURIComponent(game.id)}/quests">
         <h3>${escape(gameName(game))}</h3>
         <dl><div><dt>오늘 일퀘</dt><dd class="${dailyDone ? 'accent' : ''}">${dailyDone ? '완료' : '미완료'}</dd></div>
+        ${gameCheckin(game) ? `<div><dt>웹 출석</dt><dd class="${checkinDates(game).has(today) ? 'accent' : ''}">${checkinDates(game).has(today) ? '완료' : '미완료'}</dd></div>` : ''}
         <div><dt>이번 주 주간퀘</dt><dd class="${weekly.length && weeklyDone === weekly.length ? 'accent' : ''}">${weekly.length ? `${weeklyDone}/${weekly.length} 완료` : '대상 없음'}</dd></div></dl>
       </a>`;
     }).join('')}</div></section>`;
@@ -975,6 +1045,7 @@ function detail(id, personal, tab) {
   const entries = state.transactions.filter(entry => entry.gameId === record?.id);
   const path = record ? '#my-game/' + encodeURIComponent(record.id) : '';
   const activityTab = ['spending', 'quest-calendar'].includes(tab) ? tab : 'quests';
+  const checkin = gameCheckin(record, catalog?.id);
   return `${personal && state.userGames.length > 1 ? `<div class="game-tabs" role="group" aria-label="내 게임 전환">${state.userGames.map(game =>
     `<a class="button secondary" href="#my-game/${encodeURIComponent(game.id)}/${activityTab}" ${game.id === record.id ? 'aria-current="true"' : ''}>${escape(gameName(game))}</a>`).join('')}</div>` : ''}
     <section class="hero detail-hero ${catalog?.art || 'cyan'}">
@@ -983,10 +1054,12 @@ function detail(id, personal, tab) {
     <span class="eyebrow">${escape(record?.status || '게임 정보')}</span><h1>${escape(name)}</h1>
     ${catalog ? `<p>${catalog.studio} · ${catalog.genre} · ${catalog.platform}</p>
     <a class="button" href="${catalog.source}" target="_blank" rel="noopener noreferrer">공식 사이트 ↗</a>` : ''}
+    ${checkin ? checkinLink(checkin) : ''}${checkin && record ? checkinToggle(record, localDate()) : ''}
     ${record ? `<button class="button secondary" data-action="edit-game" data-id="${escape(record.id)}">게임 설정</button>`
       : `<button class="button secondary" data-action="game" data-id="${catalog.id}">내 게임에 추가</button>`}
     </div></section>
-    ${catalog ? `<p class="caption">게임 이미지 <a class="image-source" href="${escape(catalog.imageSource || catalog.source)}" target="_blank" rel="noopener noreferrer">공식 출처 ↗</a> · 확인일 ${gameImagesCheckedDate}</p>` : ''}
+    ${catalog ? `<p class="caption">게임 이미지 <a class="image-source" href="${escape(catalog.imageSource || catalog.source)}" target="_blank" rel="noopener noreferrer">공식 출처 ↗</a> · 확인일 ${gameImagesCheckedDate}${checkin?.official ? ` · ${checkinResetNote} 출석 주소 확인일 ${checkinCheckedDate}` : ''}</p>` : ''}
+    ${checkin ? '<p class="caption">출석체크 버튼은 새 탭에서 공식 페이지를 엽니다. 출석은 그 페이지에서 로그인해 직접 받고, 받은 뒤 ‘오늘 출석’을 눌러 표시하세요.</p>' : ''}
     ${personal ? `<div class="game-entry-shortcut">${addPayment(record.id)}</div>
     <div class="game-tabs detail-tabs" role="group" aria-label="게임 관리">
       <a class="button secondary" href="${path}/quests" ${activityTab === 'quests' ? 'aria-current="true"' : ''}>퀘스트</a>
@@ -1089,6 +1162,8 @@ function saveGame(data, next, id, timestamp) {
     throw new Error('이미 등록한 게임입니다.');
   }
   const game = { id, catalogId, name, status: data.status, createdAt: existing?.createdAt || timestamp, updatedAt: timestamp };
+  setCheckinUrl(game, data.checkinUrl);
+  if (existing && !game.checkinUrl) delete existing.checkinUrl;
   if (existing) Object.assign(existing, game);
   else next.userGames.push(game);
 }
@@ -1230,6 +1305,22 @@ main.addEventListener('click', event => {
     draft.set(quest.id, { period: quest.period, checked });
     questDrafts.set(game.id, draft);
     button.setAttribute('aria-pressed', String(checked));
+    return;
+  }
+  if (button.hasAttribute('data-checkin')) {
+    const id = button.dataset.id;
+    try {
+      state = updateState(next => {
+        const game = next.userGames.find(item => item.id === id);
+        if (game) toggleCheckin(game, localDate());
+      });
+      warning.hidden = true;
+      render();
+      main.querySelector('[data-checkin]')?.focus();
+    } catch {
+      warning.textContent = '출석 표시를 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
+      warning.hidden = false;
+    }
     return;
   }
   if (button.hasAttribute('data-confirm-quests')) {

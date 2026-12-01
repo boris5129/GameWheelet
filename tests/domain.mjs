@@ -6,6 +6,7 @@ import { readState, replaceState, updateState } from '../storage.mjs';
 import { backupFileName, createBackup, parseBackup } from '../backup.mjs';
 import { dailyChecks, deleteQuestCompletions, gameQuests, questCompletionsOn, setQuestCompletion, toggleDailyCheck } from '../quests.mjs';
 import { storeProducts } from '../store-products.mjs';
+import { catalogCheckins, gameCheckin, setCheckinUrl, toggleCheckin } from '../checkin.mjs';
 
 test('상품 목록은 게임별 기본 재화 수량과 한국 콘솔 가격을 제공한다', () => {
   for (const id of ['hsr', 'nte', 'ww', 'zzz']) {
@@ -186,4 +187,22 @@ test('백업 파일을 만들고 검증한 뒤 저장 기록을 교체한다', (
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     else delete globalThis.localStorage;
   }
+});
+
+test('웹 출석체크는 공식 주소, 직접 입력 주소, 날짜별 완료 표시를 처리한다', () => {
+  assert.deepEqual(Object.keys(catalogCheckins).sort(), ['genshin', 'hsr', 'zzz']);
+  for (const { url } of Object.values(catalogCheckins)) assert.match(url, /^https:\/\/act\.hoyolab\.com\/.+act_id=e\d+/);
+  assert.equal(gameCheckin({ catalogId: 'hsr' }).official, true);
+  assert.equal(gameCheckin({ catalogId: 'maple' }), null);
+  assert.equal(gameCheckin({ catalogId: '' }), null);
+  const game = { id: 'g', catalogId: '', name: '직접 게임' };
+  assert.throws(() => setCheckinUrl(game, 'javascript:alert(1)'), /https/);
+  setCheckinUrl(game, ' https://example.com/attend ');
+  assert.deepEqual(gameCheckin(game), { url: 'https://example.com/attend', label: '웹 출석체크', official: false });
+  setCheckinUrl(game, '');
+  assert.equal(game.checkinUrl, undefined);
+  assert.equal(toggleCheckin(game, '2026-12-01'), true);
+  assert.deepEqual(questCompletionsOn(game, '2026-12-01'), [{ key: 'checkin', name: '웹 출석 완료' }]);
+  deleteQuestCompletions(game, '2026-12-01', new Set(['checkin']));
+  assert.deepEqual(game.checkinDates, []);
 });

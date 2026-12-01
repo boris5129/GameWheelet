@@ -404,3 +404,10 @@ footer{margin-top:10px;border-top:1px solid var(--line);padding:14px 0 24px;disp
 /* 다크 모드에도 합계 색을 나눠 한눈에 구분 */
 :root:not([data-theme=light]) .metrics>div:nth-child(2) dd{color:var(--warn)}
 :root:not([data-theme=light]) .metrics>div:nth-child(3){background:#1f3326}
+
+/* 웹 출석체크 */
+.checkin-toggle[aria-pressed=true]{color:var(--price);box-shadow:inset 0 0 0 1px var(--price)}
+.checkin-toggle[aria-pressed=true]::before{content:"✓"}
+.field-hint{margin:-4px 0 0;font-size:12px}
+.library-card .game-entry-shortcut{gap:6px}
+.library-card .game-entry-shortcut a.button{display:inline-flex;padding:8px 14px}

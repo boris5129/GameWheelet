@@ -71,3 +71,14 @@ Phase 1에서 위 다섯 홈페이지를 재조회했으나 모두 프록시 CON
 | 원신 | [HoYoverse 원신 뉴스](https://genshin.hoyoverse.com/ko/news) |
 | 명조:워더링 웨이브 | [PlayStation 한국 공식 게임 페이지](https://www.playstation.com/ko-kr/games/wuthering-waves/) |
 | 젠레스 존 제로 | [PlayStation 한국 공식 게임 페이지](https://www.playstation.com/ko-kr/games/zenless-zone-zero/) |
+
+## 웹 출석체크 (확인일 2026-12-01)
+
+| 게임 | 출석 페이지 | 근거 |
+| --- | --- | --- |
+| 원신 | HoYoLAB `act.hoyolab.com/ys/event/signin-sea-v3/…act_id=e202102251931481` | 여러 공개 출석 도구에서 같은 act_id 확인 |
+| 붕괴: 스타레일 | HoYoLAB `act.hoyolab.com/bbs/event/signin/hkrpg/…act_id=e202303301540311` | 여러 공개 출석 도구에서 같은 act_id 확인 |
+| 젠레스 존 제로 | HoYoLAB `act.hoyolab.com/bbs/event/signin/zzz/index.html?act_id=e202406031448091` | 페이지 응답 200 확인, act_id 교차 확인 |
+| 명조, 이환, 메이플스토리, 발로란트, PUBG, FC 온라인 | 상시 공식 웹 출석 페이지 없음 | 출석은 게임 안 또는 기간 한정 이벤트 페이지. 사용자가 게임 설정에 주소를 직접 입력 |
+
+클라우드 프록시가 act.hoyolab.com 직접 접속을 막아 원신·스타레일 페이지의 실제 화면은 확인하지 못했습니다. HoYoLAB 출석은 매일 UTC+8 0시(한국 1시)에 초기화됩니다.
