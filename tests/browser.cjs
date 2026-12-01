@@ -318,3 +318,72 @@ test('기록이 없는 게임만 확인 후 삭제하고 기록이 있으면 플
     await browser.close();
   }
 });
+
+test('월 예산을 설정하고 결제 입력 중 초과 경고, 통계 그래프, 위시리스트 구매 기록을 처리한다', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(baseURL);
+    const today = await page.evaluate(() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(v => String(v).padStart(2, '0')).join('-'); });
+    const game = { id: 'g', catalogId: '', name: '예산 게임', status: '플레이 중', createdAt: '', updatedAt: '' };
+    const entry = { id: 'e', gameId: 'g', date: today, name: '이번 달 결제', kind: 'payment', type: '재화 충전', platform: 'Steam', amount: 40000, createdAt: '', updatedAt: '' };
+    await page.evaluate(saved => localStorage.setItem('game-wallet', JSON.stringify(saved)), { schemaVersion: 2, userGames: [game], transactions: [entry], products: [] });
+    await page.goto(baseURL + '#spending');
+    await page.reload();
+    const dialog = page.getByRole('dialog');
+    await page.getByRole('button', { name: '예산 설정' }).click();
+    await dialog.getByLabel('전체 월 예산 (원)').fill('50000');
+    await dialog.getByLabel('예산 게임').fill('45000');
+    await dialog.getByRole('button', { name: '저장' }).click();
+    await page.locator('.budget-line', { hasText: '전체' }).getByText('주의 80%').waitFor();
+    await page.getByText('예산의 80% 이상을 썼어요').waitFor();
+
+    await page.getByRole('button', { name: '과금 기록 추가' }).first().click();
+    await dialog.getByLabel('금액 (원)').fill('20000');
+    assert.match(await dialog.locator('[data-budget-preview]').innerText(), /전체 예산을 ₩10,000 초과/);
+    await dialog.getByLabel('거래 구분').selectOption('refund');
+    await dialog.locator('[data-budget-preview]').getByText(/전체 예산 40%/).waitFor();
+    await dialog.getByRole('button', { name: '취소' }).click();
+
+    await page.getByRole('link', { name: '통계', exact: true }).click();
+    await page.getByRole('heading', { name: '월별 순지출' }).waitFor();
+    assert.equal(await page.locator('.month-bar').count(), 12);
+    assert.match(await page.locator('.month-bar.current').getAttribute('aria-label'), /순지출 ₩40,000/);
+    await page.locator('.game-chart').getByText('예산 게임').waitFor();
+
+    await page.getByRole('link', { name: '위시리스트', exact: true }).click();
+    await page.getByRole('button', { name: '위시 추가' }).click();
+    await dialog.getByLabel('이름').fill('다음 픽업 캐릭터');
+    await dialog.getByLabel('종류').selectOption('픽업 캐릭터');
+    await dialog.getByLabel('출시·구매 예정일 (선택)').fill(today);
+    await dialog.getByLabel('예상 가격 (원, 선택)').fill('15000');
+    await dialog.getByRole('button', { name: '저장' }).click();
+    const wish = page.locator('.wish-item', { hasText: '다음 픽업 캐릭터' });
+    await wish.getByText('D-Day').waitFor();
+    await page.getByRole('navigation').getByRole('link', { name: '홈', exact: true }).click();
+    await page.getByRole('heading', { name: '다가오는 위시리스트' }).waitFor();
+    await page.locator('.budget-panel').getByText(/위시리스트 예정 ₩15,000/).first().waitFor();
+
+    await page.goto(baseURL + '#spending/wishlist');
+    await wish.getByRole('button', { name: '구매 기록' }).click();
+    assert.equal(await dialog.getByLabel('상품명').inputValue(), '다음 픽업 캐릭터');
+    assert.equal(await dialog.getByLabel('금액 (원)').inputValue(), '15000');
+    await dialog.getByRole('button', { name: '저장' }).click();
+    await page.getByText('아직 담아 둔 항목이 없습니다').waitFor();
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('game-wallet')));
+    assert.deepEqual(stored.budgets, { total: 50000, games: { g: 45000 } });
+    assert.deepEqual(stored.wishlist, []);
+    assert.equal(stored.transactions.find(item => item.name === '다음 픽업 캐릭터').amount, 15000);
+    assert.equal('wishId' in stored.transactions[1], false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const hash of ['#spending', '#spending/stats', '#spending/wishlist']) {
+      await page.goto(baseURL + hash);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), hash);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
