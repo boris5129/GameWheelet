@@ -3,7 +3,7 @@ import { gameImagesCheckedDate, games } from './data.mjs';
 import { readRawState, readState, replaceState, resetState, updateState } from './storage.mjs';
 import { backupFileName, createBackup, parseBackup } from './backup.mjs';
 import { localDate, statuses, totals, validateEntry } from './domain.mjs';
-import { action, addPayment, deleteForm, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, spending, summary } from './records.mjs';
+import { action, addPayment, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, spending, summary } from './records.mjs';
 import { dailyChecks, deleteQuestCompletions, gameQuests, questCheckedDate, questCompletionsOn, setQuestCompletion, toggleDailyCheck, validPersonalQuest } from './quests.mjs';
 import { officialCheckout } from './store-products.mjs';
 
@@ -220,7 +220,7 @@ function syncGameName() {
 }
 
 function syncEntryProducts(form) {
-  const picker = form.querySelector('[data-entry-product]');
+  const picker = form?.querySelector('[data-entry-product]');
   if (!picker) return;
   const products = entryProducts(state, form.elements.gameId.value);
   const game = state.userGames.find(item => item.id === form.elements.gameId.value);
@@ -257,17 +257,19 @@ function openForm(command, id, selectedDate) {
   const game = state.userGames.find(item => item.id === id);
   const entry = state.transactions.find(item => item.id === id);
   const heading = { game: '게임 추가', 'edit-game': '게임 설정', entry: '과금 기록 추가', 'edit-entry': '과금 기록 수정',
-    'delete-entry': '과금 기록 삭제', quest: '개인 퀘스트 추가' }[command];
+    'delete-entry': '과금 기록 삭제', 'delete-game': '게임 삭제', quest: '개인 퀘스트 추가' }[command];
   let fields;
   if (command === 'game' || game && command === 'edit-game') fields = gameForm(state, id, game);
   if (command === 'entry' || entry && command === 'edit-entry') fields = entryForm(state, id, entry, selectedDate);
   if (entry && command === 'delete-entry') fields = deleteForm(entry);
+  if (game && command === 'delete-game') fields = deleteGameForm(state, game);
   if (game && command === 'quest') fields = personalQuestForm(game);
   if (!fields) return;
   dialog.innerHTML = `<h2 id="dialog-title">${heading}</h2>${fields}`;
   syncGameName();
   syncEntryProducts(dialog.querySelector('form'));
-  dialog.showModal();
+  if (dialog.open) dialog.querySelector('[data-close]')?.focus();
+  else dialog.showModal();
 }
 
 function saveGame(data, next, id, timestamp) {
@@ -296,6 +298,13 @@ dialog.addEventListener('submit', event => {
   const error = form.querySelector('.form-error');
   try {
     state = updateState(next => {
+      if (mode === 'delete-game') {
+        const game = next.userGames.find(item => item.id === id);
+        if (!game) throw new Error('기록이 변경되었습니다. 닫은 뒤 다시 열어주세요.');
+        if (gameRecords(next, game).length) throw new Error('과금·퀘스트 기록이 남아 있어 삭제할 수 없습니다. 플레이 종료로 바꾸세요.');
+        next.userGames = next.userGames.filter(item => item.id !== id);
+        return;
+      }
       if (mode === 'delete-quest-records') {
         const game = next.userGames.find(item => item.id === id);
         const keys = new Set(formData.getAll('questCheck'));
@@ -332,8 +341,16 @@ dialog.addEventListener('submit', event => {
     warning.hidden = true;
     const opener = document.activeElement;
     dialog.close();
+    if (mode === 'delete-game') {
+      questDrafts.delete(id);
+      questMonths.delete(id);
+      if (filters.gameId === id) filters.gameId = '';
+      if (calendarView.gameId === id) calendarView.gameId = '';
+      if (location.hash !== '#library') history.replaceState(null, '', '#library');
+    }
     render();
-    if (mode === 'delete-quest-records') {
+    if (mode === 'delete-game') main.querySelector('[data-action="game"]')?.focus();
+    else if (mode === 'delete-quest-records') {
       (main.querySelector(`[data-quest-date="${CSS.escape(fields.date)}"]:enabled`) || main.querySelector('#quest-calendar-heading'))?.focus();
     } else if (opener) main.querySelector(mode === 'quest' ? '[data-action="quest"]'
       : '[data-action="entry"], [data-action="game"], [data-action="edit-game"]')?.focus();
@@ -367,6 +384,8 @@ dialog.addEventListener('change', event => {
 });
 dialog.addEventListener('click', event => {
   if (event.target.closest('[data-close]')) dialog.close();
+  const command = event.target.closest('[data-action="delete-game"]');
+  if (command) openForm('delete-game', command.dataset.id);
 });
 
 function confirmQuests(gameId) {

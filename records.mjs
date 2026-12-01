@@ -84,7 +84,30 @@ export function gameForm(state, catalogId = '', record) {
   const available = games.filter(game => !state.userGames.some(item => item.catalogId === game.id));
   return form('game', `${record ? '' : `<label>게임 선택<select name="catalogId"><option value="">직접 등록</option>${available.map(game => option(game.id, game.name, catalogId)).join('')}</select></label>`}
     <label data-custom-name>게임 이름<input name="name" maxlength="80" value="${escape(record?.name)}"></label>
-    <label>플레이 상태<select name="status">${options(statuses, record?.status || statuses[0])}</select></label>`, record?.id);
+    <label>플레이 상태<select name="status">${options(statuses, record?.status || statuses[0])}</select></label>
+    ${record ? `<div class="danger-zone"><p class="muted">과금·퀘스트 기록이 없는 게임만 삭제할 수 있습니다. 그만둔 게임은 플레이 종료로 바꾸면 기록이 유지됩니다.</p>
+      <button type="button" class="button secondary danger" data-action="delete-game" data-id="${escape(record.id)}">게임 삭제</button></div>` : ''}`, record?.id);
+}
+
+export function gameRecords(state, game) {
+  const entries = state.transactions.filter(entry => entry.gameId === game.id);
+  const products = state.products.filter(product => product.gameId === game.id).length;
+  const quests = dailyChecks(game).size + (Array.isArray(game.questHistory) ? game.questHistory.length : 0);
+  const personal = Array.isArray(game.personalQuests) ? game.personalQuests.length : 0;
+  return [entries.length && `과금 기록 ${entries.length}건 (순지출 ${money(totals(entries).net)})`,
+    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, products && `사용자 확인 상품 ${products}개`].filter(Boolean);
+}
+
+export function deleteGameForm(state, game) {
+  const records = gameRecords(state, game);
+  if (records.length) {
+    return `<div class="record-form"><p>‘${escape(gameName(game))}’에 남아 있는 기록이 있어 삭제할 수 없습니다.</p>
+      <ul class="delete-summary">${records.map(item => `<li>${item}</li>`).join('')}</ul>
+      <p class="form-warning">기록을 보존하려면 플레이 상태를 ‘플레이 종료’로 바꾸세요. 삭제하려면 위 기록을 먼저 지운 뒤 다시 시도하세요.</p>
+      <div class="form-actions"><button type="button" class="button" data-close>닫기</button></div></div>`;
+  }
+  return form('delete-game', `<p>‘${escape(gameName(game))}’을(를) 내 게임에서 삭제하시겠습니까?</p>
+    <p class="muted">이 게임에는 과금·퀘스트 기록이 없습니다. 삭제한 게임은 다시 추가할 수 있습니다.</p>`, game.id);
 }
 
 export function entryProducts(state, gameId) {
