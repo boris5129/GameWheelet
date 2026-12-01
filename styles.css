@@ -363,3 +363,44 @@ footer{margin-top:10px;border-top:1px solid var(--line);padding:14px 0 24px;disp
   .form-grid{grid-template-columns:1fr}
   .brand small{display:none}
 }
+
+/* 화이트 모드: 국내 거래 사이트처럼 남색·주황·하늘색을 섞어 쓰는 화면 */
+:root[data-theme=light]{--navy:#1b3566;--orange:#f26a12;--sky:#e8f1fd;--sky-line:#bcd3f2;--head:var(--sky)}
+[data-theme=light] .site{border-top:3px solid var(--orange)}
+[data-theme=light] .accent{color:var(--orange)}
+[data-theme=light] .brand>span:last-child{color:var(--navy)}
+[data-theme=light] .modes a[aria-current]{background:#ffffff1f;border-bottom:3px solid var(--orange);color:#fff}
+[data-theme=light] .modes a:hover{color:#ffd2b3}
+[data-theme=light] .section-title{border-bottom:2px solid var(--navy)}
+[data-theme=light] .section-title h2::before,[data-theme=light] .page-heading h2::before{background:var(--orange)}
+[data-theme=light] .page-heading{border-bottom:2px solid var(--navy)}
+[data-theme=light] .wallet{border-color:var(--navy)}
+[data-theme=light] .wallet-head{background:var(--navy);color:#fff;border-color:var(--navy)}
+[data-theme=light] .wallet-link{background:var(--sky);color:var(--navy);border-color:var(--sky-line)}
+[data-theme=light] .wallet-link:hover{background:var(--navy);color:#fff}
+[data-theme=light] :is(.source-panel .section-title,.quest-group>strong,.weekday,th){background:var(--sky);color:var(--navy);border-color:var(--sky-line)}
+[data-theme=light] .source-panel .section-title{border-bottom:1px solid var(--sky-line)}
+[data-theme=light] .source-panel,[data-theme=light] .quest-group{border-color:var(--sky-line)}
+[data-theme=light] .weekday:first-child{color:#d7261e}
+[data-theme=light] .entry-list{border-top-color:var(--navy)}
+[data-theme=light] .entry-list li:hover,[data-theme=light] .rows .game:hover{background:#fff6ef}
+[data-theme=light] .rows .game:hover{box-shadow:inset 3px 0 0 var(--orange)}
+[data-theme=light] .filters button[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:#fff}
+[data-theme=light] .game-tabs{border-bottom-color:var(--navy)}
+[data-theme=light] .game-tabs .button{background:var(--sky);color:var(--navy);border:1px solid var(--sky-line);border-bottom:0}
+[data-theme=light] .game-tabs [aria-current],[data-theme=light] .game-tabs [aria-current]:hover{background:var(--navy);color:#fff;border-color:var(--navy)}
+[data-theme=light] .game:hover,[data-theme=light] .record-card:hover{border-color:var(--orange)}
+[data-theme=light] .record-card{border-top:2px solid var(--sky-line)}
+[data-theme=light] .metrics{background:var(--sky-line);border-color:var(--sky-line)}
+[data-theme=light] .metrics>div:nth-child(3n+1){background:#fff}
+[data-theme=light] .metrics>div:nth-child(2) dd{color:var(--accent)}
+[data-theme=light] .metrics>div:nth-child(3){background:#fff4ec}
+[data-theme=light] .metrics>div:nth-child(3) dd{color:var(--orange)}
+[data-theme=light] .field-filters{background:var(--sky);border-color:var(--sky-line)}
+[data-theme=light] .calendar-day.has-entry{background:#fff4ec}
+[data-theme=light] .calendar-day[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--orange)}
+[data-theme=light] footer{border-top:2px solid var(--navy)}
+
+/* 다크 모드에도 합계 색을 나눠 한눈에 구분 */
+:root:not([data-theme=light]) .metrics>div:nth-child(2) dd{color:var(--warn)}
+:root:not([data-theme=light]) .metrics>div:nth-child(3){background:#1f3326}
