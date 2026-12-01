@@ -267,8 +267,6 @@ dialog form{display:flex;justify-content:end}
 .quest-row [aria-pressed=true]::before{content:"✓";background:var(--price);border-color:var(--price);color:var(--panel)}
 .quest-remove{flex:none}
 .quest-row a{flex:none;font-size:11px}
-.quest-confirm{margin-top:12px}
-.quest-confirm .form-error{margin-top:8px}
 .quest-day-label,.quest-day-payment{max-width:100%;overflow-wrap:anywhere}
 .quest-day-label{color:var(--accent)}
 .quest-day-payment{color:var(--price);font-variant-numeric:tabular-nums}
@@ -411,3 +409,39 @@ footer{margin-top:10px;border-top:1px solid var(--line);padding:14px 0 24px;disp
 .field-hint{margin:-4px 0 0;font-size:12px}
 .library-card .game-entry-shortcut{gap:6px}
 .library-card .game-entry-shortcut a.button{display:inline-flex;padding:8px 14px}
+
+/* 퀘스트 체크: 누르면 바로 저장, 체크·진행률 애니메이션 */
+.quest-progress{display:grid;gap:6px;margin:4px 0 2px;padding:10px 12px;border:1px solid var(--line);background:var(--panel)}
+.quest-progress-text{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.quest-progress-text strong{color:var(--strong)}
+.quest-progress-text span{color:var(--sub);font-variant-numeric:tabular-nums}
+.quest-progress-track{height:8px;border-radius:4px;background:var(--input);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.quest-progress-track>span{display:block;height:100%;border-radius:4px;background:var(--price);transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.quest-progress-track.mini{height:5px;margin-top:6px}
+.quest-progress.complete{border-color:var(--price)}
+.quest-progress.complete .quest-progress-text strong{color:var(--price)}
+.quest-group>strong{display:flex;justify-content:space-between;gap:8px}
+.quest-group-count{color:var(--sub);font-weight:500;font-variant-numeric:tabular-nums}
+.quest-group.complete>strong .quest-group-count{color:var(--price);font-weight:700}
+.quest-group.complete>strong .quest-group-count::before{content:"✓ "}
+.quest-row [data-quest]{min-height:36px}
+.quest-row [data-quest]::before{width:18px;height:18px;font-size:13px;font-weight:900;transition:background .15s,border-color .15s}
+.quest-row [aria-pressed=true]{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--price) 55%,transparent)}
+.quest-status{min-height:1.4em;margin-top:8px;color:var(--price);font-size:13px;font-weight:700}
+.done-badge{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:2px;background:var(--price);color:var(--panel);font-size:11px;vertical-align:1px}
+.home-quest-card.complete{border-color:var(--price)}
+@media (prefers-reduced-motion:no-preference){
+  .quest-row .just-checked::before{animation:quest-pop .42s cubic-bezier(.3,1.6,.5,1)}
+  .quest-row .just-checked{animation:quest-flash .7s ease-out}
+  .quest-group.just-checked.complete>strong{animation:quest-flash .9s ease-out}
+  .quest-progress.just-checked .quest-progress-track>span{animation:quest-glow .8s ease-out}
+  .quest-progress.celebrate{position:relative;animation:quest-bounce .6s cubic-bezier(.3,1.6,.5,1)}
+  .quest-progress.celebrate::after{content:"";position:absolute;inset:-6px;pointer-events:none;border-radius:4px;
+    background:radial-gradient(circle,var(--price) 2px,transparent 3px) 0 0/22px 18px,radial-gradient(circle,var(--accent) 2px,transparent 3px) 11px 9px/22px 18px;
+    animation:quest-sparkle 1.1s ease-out forwards}
+}
+@keyframes quest-pop{0%{transform:scale(.4)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes quest-flash{0%{background:color-mix(in srgb,var(--price) 28%,transparent)}100%{background:transparent}}
+@keyframes quest-glow{0%{filter:brightness(1.8)}100%{filter:none}}
+@keyframes quest-bounce{0%{transform:scale(1)}40%{transform:scale(1.03)}100%{transform:scale(1)}}
+@keyframes quest-sparkle{0%{opacity:0;transform:scale(.9)}25%{opacity:1}100%{opacity:0;transform:scale(1.12) translateY(-6px)}}
