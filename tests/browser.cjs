@@ -16,8 +16,10 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(baseURL);
     assert.ok(await page.evaluate(async () => {
+      const art = getComputedStyle(document.documentElement).getPropertyValue('--art');
+      if (!art.includes('data:image/webp;base64,')) return false;
       const image = new Image();
-      image.src = './assets/worlds.webp';
+      image.src = art.trim().replace(/^url\(["']?|["']?\)$/g, '');
       await image.decode();
       return image.naturalWidth > 0;
     }));

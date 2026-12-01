@@ -1,5 +1,10 @@
 # 검증 결과
 
+## 2026년 12월 1일 Windows · 단일 파일 실행
+
+- `node --test tests/domain.mjs tests/planner.mjs tests/browser.cjs` 25개 통과(Chromium 회귀 5개 포함). 브라우저 테스트의 배너 그림 검사는 CSS에 넣은 그림을 확인하도록 바꿨습니다.
+- `겜계부.html`만 다른 폴더에 복사한 상태로 Chromium 회귀 5개를 다시 실행해 모두 통과했습니다. 1440px·390px 화면을 스크린샷으로 확인했고, 다른 위치의 같은 파일이 같은 저장소를 쓰는 것도 확인했습니다.
+
 ## 2026년 12월 1일 Linux 클라우드 · 예산·통계·위시리스트·퀘스트 개선
 
 - `node --test tests/domain.mjs tests/planner.mjs tests/browser.cjs` 25개 통과(Chromium 회귀 5개 포함). 게임별 초기화 시각 경계(04:59/05:00, 이환 06:00, 직접 설정), 주간 회차 전환, HoYoLAB 출석 01:00, 퀘스트 즉시 저장·진행률, 예산 단계·미리 알림·게임 삭제 시 예산 정리, 위시리스트 검증·정렬·D-Day, 12개월 통계, 백업·복원 포함 여부를 확인했습니다.
