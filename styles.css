@@ -136,6 +136,8 @@ dialog{width:min(560px,calc(100% - 26px));max-height:calc(100dvh - 30px)}
 .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .form-actions{justify-content:end;margin:0}
 .storage-warning{margin-top:10px}
+.recovery-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.recovery-actions span{flex-basis:100%}
 @media(max-width:460px){.entry-list li{grid-template-columns:minmax(0,1fr) auto}.entry-actions{grid-column:1/-1;justify-content:end}.metrics>div{padding:9px}.modes{gap:15px}.modes a{font-size:13px}}
 .calendar-heading{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:16px}
 .calendar-filter{margin:0}
