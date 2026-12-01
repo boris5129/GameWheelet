@@ -158,3 +158,72 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     await browser.close();
   }
 });
+
+test('기록이 없는 게임만 확인 후 삭제하고 기록이 있으면 플레이 종료를 안내한다', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(baseURL);
+    const dialog = page.getByRole('dialog');
+    const save = () => dialog.getByRole('button', { name: '저장' }).click();
+    const menu = page.getByRole('navigation');
+    const addGame = async name => {
+      await page.getByRole('button', { name: '게임 추가' }).click();
+      await dialog.getByLabel('게임 이름').fill(name);
+      await save();
+    };
+    const openDelete = async name => {
+      await menu.getByRole('link', { name: '내 게임' }).click();
+      await page.getByRole('link', { name: new RegExp(name) }).click();
+      await page.getByRole('button', { name: '게임 설정' }).click();
+      await dialog.getByRole('button', { name: '게임 삭제' }).click();
+      await dialog.getByRole('heading', { name: '게임 삭제' }).waitFor();
+    };
+    await menu.getByRole('link', { name: '내 게임' }).click();
+    await addGame('기록 있는 게임');
+    await addGame('잘못 등록한 게임');
+    await page.locator('.library-card', { hasText: '기록 있는 게임' }).getByRole('button', { name: '과금 기록 추가' }).click();
+    await dialog.getByLabel('상품명').fill('보존 결제');
+    await dialog.getByLabel('금액 (원)').fill('5000');
+    await save();
+    await page.getByRole('link', { name: /기록 있는 게임/ }).click();
+    await page.locator('[data-quest=daily]').click();
+    await page.getByRole('button', { name: '완료 확인' }).click();
+    await page.getByRole('heading', { name: '일퀘 완료 달력' }).waitFor();
+
+    await openDelete('기록 있는 게임');
+    const notice = await dialog.innerText();
+    assert.match(notice, /삭제할 수 없습니다/);
+    assert.match(notice, /과금 기록 1건 \(순지출 ₩5,000\)/);
+    assert.match(notice, /퀘스트 완료 기록 1건/);
+    assert.match(notice, /플레이 종료/);
+    assert.equal(await dialog.getByRole('button', { name: '삭제', exact: true }).count(), 0);
+    await dialog.getByRole('button', { name: '닫기' }).click();
+    assert.equal(await page.getByRole('heading', { name: '기록 있는 게임' }).count(), 1);
+
+    await page.goto(baseURL + '#calendar');
+    await page.locator('[data-calendar-game]').selectOption({ label: '잘못 등록한 게임' });
+    await openDelete('잘못 등록한 게임');
+    assert.match(await dialog.innerText(), /기록이 없습니다/);
+    await dialog.getByRole('button', { name: '취소' }).click();
+    assert.equal(await page.getByRole('heading', { name: '잘못 등록한 게임' }).count(), 1);
+    await page.getByRole('button', { name: '게임 설정' }).click();
+    await dialog.getByRole('button', { name: '게임 삭제' }).click();
+    await dialog.getByRole('button', { name: '삭제', exact: true }).click();
+    await page.getByRole('heading', { name: '내 게임' }).waitFor();
+    assert.equal(new URL(page.url()).hash, '#library');
+    await page.reload();
+    assert.equal(await page.locator('#storage-warning').isHidden(), true);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('game-wallet')));
+    assert.deepEqual(stored.userGames.map(game => game.name), ['기록 있는 게임']);
+    assert.deepEqual(stored.transactions.map(entry => entry.name), ['보존 결제']);
+    assert.equal(stored.userGames[0].dailyChecks.length, 1);
+    await menu.getByRole('link', { name: '캘린더', exact: true }).click();
+    assert.equal(await page.locator('[data-calendar-game]').inputValue(), '');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
