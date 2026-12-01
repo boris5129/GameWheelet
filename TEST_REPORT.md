@@ -1,5 +1,10 @@
 # 검증 결과
 
+## 2026년 12월 1일 Linux 클라우드 · 등록 게임 삭제
+
+- `node --test tests/domain.mjs tests/browser.cjs` 13개 통과(Chromium 회귀 2개 포함). 기록이 있는 게임의 삭제 차단과 과금 건수·순지출·퀘스트 완료 기록·플레이 종료 안내, 기록 없는 게임의 취소와 확정 삭제, 내 게임 이동, 남은 게임의 과금·일퀘 기록 보존, 캘린더 게임 필터 초기화와 새로고침 후 저장소 검증을 확인했습니다.
+- 390px 화면에서 게임 설정·삭제 확인 대화상자를 확인했습니다. Windows 실행 확인은 하지 않았습니다.
+
 ## 2026년 12월 1일 Linux 클라우드 · JSON 백업·복원
 
 - 단위 테스트 12개, Playwright Chromium 브라우저 테스트 2개 통과(`node --test tests/domain.mjs tests/browser.cjs`).
