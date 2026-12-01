@@ -104,6 +104,8 @@ dialog form .button{background:#29374c;color:var(--ink)}
 .game[data-game=ww]{--position:83% 54%}
 .game[data-game=zzz]{--position:15% 45%}
 [hidden]{display:none!important}
+.backup-tools{display:flex;align-items:center;flex-wrap:wrap;justify-content:end;gap:8px}
+.backup-tools .button{padding:7px 10px;font-size:12px}
 .page-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:0 0 15px}
 .page-heading h1{font-size:clamp(30px,4vw,42px)}
 .wallet-link{color:var(--accent);font-size:13px;font-weight:750;margin-top:20px}

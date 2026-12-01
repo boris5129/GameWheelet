@@ -31,3 +31,10 @@ export function updateState(change) {
   localStorage.setItem(key, JSON.stringify(state));
   return state;
 }
+
+export function replaceState(stored) {
+  const state = stored?.schemaVersion === 1 ? { ...stored, schemaVersion: 2, products: [] } : stored;
+  if (!validState(state)) throw new Error('백업의 기록 형식이나 버전을 확인할 수 없습니다.');
+  localStorage.setItem(key, JSON.stringify(state));
+  return state;
+}
