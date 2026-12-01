@@ -1,4 +1,6 @@
 import { productError } from './product-domain.mjs';
+import { validBudgets } from './budget.mjs';
+import { validWishlist } from './wishlist.mjs';
 
 const key = 'game-wallet';
 const empty = () => ({ schemaVersion: 2, userGames: [], transactions: [], products: [] });
@@ -13,7 +15,8 @@ function validState(state) {
   return state.transactions.every(entry => hasText(entry, ['id', 'gameId', 'date', 'name', 'kind', 'type', 'platform', 'createdAt', 'updatedAt'])
     && gameIds.has(entry.gameId) && ['payment', 'refund'].includes(entry.kind)
     && Number.isSafeInteger(entry.amount) && entry.amount > 0)
-    && state.products.every(product => hasText(product, ['id', 'source', 'createdAt', 'updatedAt']) && !productError(product, gameIds, false));
+    && state.products.every(product => hasText(product, ['id', 'source', 'createdAt', 'updatedAt']) && !productError(product, gameIds, false))
+    && validBudgets(state.budgets, gameIds) && validWishlist(state.wishlist, gameIds);
 }
 
 export function readState() {

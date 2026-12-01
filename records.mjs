@@ -90,11 +90,11 @@ export function entryList(state, entries, editable = true) {
   }).join('')}</ul>`;
 }
 
-export function spending(state, filters) {
+export function spending(state, filters, extra = '') {
   const entries = state.transactions.filter(entry => (!filters.gameId || entry.gameId === filters.gameId)
     && (!filters.month || entry.date.startsWith(filters.month + '-')) && (!filters.type || entry.type === filters.type));
   return `<div class="page-heading"><h1>과금 관리</h1>${state.userGames.length ? addPayment() : action('game', '게임 먼저 추가')}</div>
-    <div class="field-filters"><label>게임<select data-ledger="gameId">${option('', '모든 게임', filters.gameId)}${gameOptions(state, filters.gameId)}</select></label>
+    ${extra}<div class="field-filters"><label>게임<select data-ledger="gameId">${option('', '모든 게임', filters.gameId)}${gameOptions(state, filters.gameId)}</select></label>
     <label>월<input type="month" data-ledger="month" value="${escape(filters.month)}"></label>
     <label>구매 유형<select data-ledger="type">${option('', '모든 유형', filters.type)}${options(types, filters.type)}</select></label>
     <button class="button secondary" data-reset-ledger>초기화</button></div>
@@ -130,8 +130,9 @@ export function gameRecords(state, game) {
   const quests = dailyChecks(game).size + (Array.isArray(game.questHistory) ? game.questHistory.length : 0);
   const personal = Array.isArray(game.personalQuests) ? game.personalQuests.length : 0;
   const checkins = checkinDates(game).size;
+  const wishes = (state.wishlist || []).filter(item => item.gameId === game.id).length;
   return [entries.length && `과금 기록 ${entries.length}건 (순지출 ${money(totals(entries).net)})`,
-    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, checkins && `웹 출석 기록 ${checkins}건`, products && `사용자 확인 상품 ${products}개`].filter(Boolean);
+    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, checkins && `웹 출석 기록 ${checkins}건`, products && `사용자 확인 상품 ${products}개`, wishes && `위시리스트 ${wishes}개`].filter(Boolean);
 }
 
 export function deleteGameForm(state, game) {
@@ -175,7 +176,9 @@ export function entryForm(state, gameId, entry, selectedDate) {
     <label>획득 재화<input name="reward" maxlength="80" value="${escape(entry?.reward)}"></label>
     <label>만족도<select name="rating">${option('', '미선택', entry?.rating)}${options(['만족', '보통', '후회'], entry?.rating)}</select></label></div>
     <label>할인 행사명 (선택)<input name="eventName" maxlength="100" value="${escape(entry?.eventName)}"></label>
-    <label>메모<textarea name="memo" maxlength="400" rows="2">${escape(entry?.memo)}</textarea></label>`, entry?.id);
+    <label>메모<textarea name="memo" maxlength="400" rows="2">${escape(entry?.memo)}</textarea></label>
+    <input type="hidden" name="wishId" value="">
+    <p class="budget-preview" data-budget-preview aria-live="polite"></p>`, entry?.id);
 }
 
 export const deleteForm = entry => form('delete', `<p>‘${escape(entry.name)}’ 기록을 삭제하시겠습니까?</p>`, entry.id);

@@ -653,11 +653,11 @@ function entryList(state, entries, editable = true) {
   }).join('')}</ul>`;
 }
 
-function spending(state, filters) {
+function spending(state, filters, extra = '') {
   const entries = state.transactions.filter(entry => (!filters.gameId || entry.gameId === filters.gameId)
     && (!filters.month || entry.date.startsWith(filters.month + '-')) && (!filters.type || entry.type === filters.type));
   return `<div class="page-heading"><h1>과금 관리</h1>${state.userGames.length ? addPayment() : action('game', '게임 먼저 추가')}</div>
-    <div class="field-filters"><label>게임<select data-ledger="gameId">${option('', '모든 게임', filters.gameId)}${gameOptions(state, filters.gameId)}</select></label>
+    ${extra}<div class="field-filters"><label>게임<select data-ledger="gameId">${option('', '모든 게임', filters.gameId)}${gameOptions(state, filters.gameId)}</select></label>
     <label>월<input type="month" data-ledger="month" value="${escape(filters.month)}"></label>
     <label>구매 유형<select data-ledger="type">${option('', '모든 유형', filters.type)}${options(types, filters.type)}</select></label>
     <button class="button secondary" data-reset-ledger>초기화</button></div>
@@ -693,8 +693,9 @@ function gameRecords(state, game) {
   const quests = dailyChecks(game).size + (Array.isArray(game.questHistory) ? game.questHistory.length : 0);
   const personal = Array.isArray(game.personalQuests) ? game.personalQuests.length : 0;
   const checkins = checkinDates(game).size;
+  const wishes = (state.wishlist || []).filter(item => item.gameId === game.id).length;
   return [entries.length && `과금 기록 ${entries.length}건 (순지출 ${money(totals(entries).net)})`,
-    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, checkins && `웹 출석 기록 ${checkins}건`, products && `사용자 확인 상품 ${products}개`].filter(Boolean);
+    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, checkins && `웹 출석 기록 ${checkins}건`, products && `사용자 확인 상품 ${products}개`, wishes && `위시리스트 ${wishes}개`].filter(Boolean);
 }
 
 function deleteGameForm(state, game) {
@@ -738,7 +739,9 @@ function entryForm(state, gameId, entry, selectedDate) {
     <label>획득 재화<input name="reward" maxlength="80" value="${escape(entry?.reward)}"></label>
     <label>만족도<select name="rating">${option('', '미선택', entry?.rating)}${options(['만족', '보통', '후회'], entry?.rating)}</select></label></div>
     <label>할인 행사명 (선택)<input name="eventName" maxlength="100" value="${escape(entry?.eventName)}"></label>
-    <label>메모<textarea name="memo" maxlength="400" rows="2">${escape(entry?.memo)}</textarea></label>`, entry?.id);
+    <label>메모<textarea name="memo" maxlength="400" rows="2">${escape(entry?.memo)}</textarea></label>
+    <input type="hidden" name="wishId" value="">
+    <p class="budget-preview" data-budget-preview aria-live="polite"></p>`, entry?.id);
 }
 
 const deleteForm = entry => form('delete', `<p>‘${escape(entry.name)}’ 기록을 삭제하시겠습니까?</p>`, entry.id);
@@ -901,8 +904,160 @@ function productError(product, gameIds, checkFuture = true) {
 return { deliveryLabels, productError };
 })();
 
+modules["./budget.mjs"] = (() => {
+const { totals } = modules["./domain.mjs"];
+
+const budgetWarnRatio = 0.8;
+const validAmount = value => Number.isSafeInteger(value) && value >= 1 && value <= 999999999;
+
+// state.budgets is optional: { total?: number, games?: { [gameId]: number } }
+function validBudgets(budgets, gameIds) {
+  if (budgets === undefined) return true;
+  if (!budgets || typeof budgets !== 'object' || Array.isArray(budgets)) return false;
+  if (budgets.total !== undefined && !validAmount(budgets.total)) return false;
+  if (budgets.games === undefined) return true;
+  if (!budgets.games || typeof budgets.games !== 'object' || Array.isArray(budgets.games)) return false;
+  return Object.entries(budgets.games).every(([id, amount]) => gameIds.has(id) && validAmount(amount));
+}
+
+// Turns form text ('' = no limit) into the stored budgets object.
+function parseBudgets(fields, gameIds) {
+  const read = (value, label) => {
+    const text = String(value ?? '').replace(/[,\s원₩]/g, '');
+    if (!text) return undefined;
+    const amount = Number(text);
+    if (!validAmount(amount)) throw new Error(label + ' 예산은 1~999,999,999원 사이의 정수로 입력하세요.');
+    return amount;
+  };
+  const budgets = {};
+  const total = read(fields.total, '전체');
+  if (total !== undefined) budgets.total = total;
+  for (const id of gameIds) {
+    const amount = read(fields['game-' + id], '게임별');
+    if (amount !== undefined) (budgets.games ??= {})[id] = amount;
+  }
+  return budgets;
+}
+
+function budgetLevel(spent, limit) {
+  if (!limit) return 'none';
+  if (spent >= limit) return spent > limit ? 'over' : 'full';
+  return spent >= limit * budgetWarnRatio ? 'near' : 'ok';
+}
+
+function line(spent, limit) {
+  return { spent, limit, left: limit - spent, ratio: spent / limit, level: budgetLevel(spent, limit) };
+}
+
+// Net spending (payments minus refunds) against each limit for one month.
+function budgetStatus(state, month) {
+  const budgets = state.budgets || {};
+  const result = { total: null, games: [] };
+  if (budgets.total) result.total = line(totals(state.transactions, { month }).net, budgets.total);
+  for (const game of state.userGames) {
+    const limit = budgets.games?.[game.id];
+    if (limit) result.games.push({ gameId: game.id, ...line(totals(state.transactions, { month, gameId: game.id }).net, limit) });
+  }
+  return result;
+}
+
+const hasBudget = state => Boolean(state.budgets?.total || Object.keys(state.budgets?.games || {}).length);
+
+// What a payment that is being typed would do to the budgets of its month.
+function budgetPreview(state, { gameId, date, amount, kind, id }) {
+  if (!/^\d{4}-\d{2}/.test(date || '') || !Number.isSafeInteger(amount) || amount < 1) return [];
+  const month = date.slice(0, 7);
+  const others = state.transactions.filter(entry => entry.id !== id);
+  const change = kind === 'refund' ? -amount : amount;
+  const budgets = state.budgets || {};
+  const result = [];
+  const check = (label, limit, filter) => {
+    if (!limit) return;
+    const before = totals(others, { month, ...filter }).net;
+    result.push({ label, ...line(before + change, limit), before });
+  };
+  check('전체', budgets.total, {});
+  check('이 게임', budgets.games?.[gameId], { gameId });
+  return result;
+}
+
+function removeGameBudget(state, gameId) {
+  if (!state.budgets?.games) return;
+  delete state.budgets.games[gameId];
+  if (!Object.keys(state.budgets.games).length) delete state.budgets.games;
+}
+return { budgetWarnRatio, validBudgets, parseBudgets, budgetLevel, budgetStatus, hasBudget, budgetPreview, removeGameBudget };
+})();
+
+modules["./wishlist.mjs"] = (() => {
+const wishKinds = ['패키지', '픽업 캐릭터', '스킨', '시즌패스', '월정액', '기타'];
+const dateText = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
+  && new Date(value).toISOString().slice(0, 10) === value;
+
+function validWish(item, gameIds) {
+  return Boolean(item) && typeof item.id === 'string' && typeof item.name === 'string' && item.name.trim() && item.name.length <= 100
+    && gameIds.has(item.gameId) && wishKinds.includes(item.kind)
+    && (item.date === undefined || dateText(item.date))
+    && (item.price === undefined || Number.isSafeInteger(item.price) && item.price >= 1 && item.price <= 999999999)
+    && (item.memo === undefined || typeof item.memo === 'string' && item.memo.length <= 200)
+    && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string';
+}
+
+function validWishlist(list, gameIds) {
+  return list === undefined || Array.isArray(list) && list.every(item => validWish(item, gameIds));
+}
+
+// Builds a stored wish from form fields. Date and price are optional.
+function wishFromFields(fields, id, timestamp, existing) {
+  const price = String(fields.price ?? '').replace(/[,\s원₩]/g, '');
+  const item = { id, gameId: fields.gameId, name: String(fields.name ?? '').trim(), kind: fields.kind,
+    createdAt: existing?.createdAt || timestamp, updatedAt: timestamp };
+  if (fields.date) item.date = fields.date;
+  if (price) item.price = Number(price);
+  const memo = String(fields.memo ?? '').trim();
+  if (memo) item.memo = memo;
+  return item;
+}
+
+function wishError(item, gameIds) {
+  if (!gameIds.has(item.gameId)) return '내 게임을 선택하세요.';
+  if (!item.name) return '상품이나 캐릭터 이름을 입력하세요.';
+  if (item.date !== undefined && !dateText(item.date)) return '날짜를 확인하세요.';
+  if (item.price !== undefined && !(Number.isSafeInteger(item.price) && item.price >= 1 && item.price <= 999999999)) {
+    return '예상 가격은 1~999,999,999원 사이의 정수로 입력하세요.';
+  }
+  return validWish(item, gameIds) ? '' : '입력 내용을 확인하세요.';
+}
+
+// Days from today to the wish date; null when no date.
+function daysUntil(date, today) {
+  if (!date) return null;
+  return Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+}
+
+function dDay(days) {
+  if (days === null) return '날짜 미정';
+  if (days === 0) return 'D-Day';
+  return days > 0 ? 'D-' + days : '지남 ' + -days + '일';
+}
+
+// Dated items first (soonest first), then undated by creation.
+function sortWishlist(list) {
+  return [...(list || [])].sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1)
+    || (a.date || '').localeCompare(b.date || '') || a.createdAt.localeCompare(b.createdAt));
+}
+
+function plannedInMonth(list, month, gameId) {
+  return (list || []).filter(item => item.date?.startsWith(month + '-') && item.price && (!gameId || item.gameId === gameId))
+    .reduce((sum, item) => sum + item.price, 0);
+}
+return { wishKinds, validWish, validWishlist, wishFromFields, wishError, daysUntil, dDay, sortWishlist, plannedInMonth };
+})();
+
 modules["./storage.mjs"] = (() => {
 const { productError } = modules["./product-domain.mjs"];
+const { validBudgets } = modules["./budget.mjs"];
+const { validWishlist } = modules["./wishlist.mjs"];
 
 const key = 'game-wallet';
 const empty = () => ({ schemaVersion: 2, userGames: [], transactions: [], products: [] });
@@ -917,7 +1072,8 @@ function validState(state) {
   return state.transactions.every(entry => hasText(entry, ['id', 'gameId', 'date', 'name', 'kind', 'type', 'platform', 'createdAt', 'updatedAt'])
     && gameIds.has(entry.gameId) && ['payment', 'refund'].includes(entry.kind)
     && Number.isSafeInteger(entry.amount) && entry.amount > 0)
-    && state.products.every(product => hasText(product, ['id', 'source', 'createdAt', 'updatedAt']) && !productError(product, gameIds, false));
+    && state.products.every(product => hasText(product, ['id', 'source', 'createdAt', 'updatedAt']) && !productError(product, gameIds, false))
+    && validBudgets(state.budgets, gameIds) && validWishlist(state.wishlist, gameIds);
 }
 
 function readState() {
@@ -979,6 +1135,201 @@ function parseBackup(text) {
 return { backupFileName, createBackup, parseBackup };
 })();
 
+modules["./stats.mjs"] = (() => {
+const { totals } = modules["./domain.mjs"];
+
+function shift(month, offset) {
+  const [year, number] = month.split('-').map(Number);
+  const date = new Date(Date.UTC(year, number - 1 + offset, 1));
+  return date.toISOString().slice(0, 7);
+}
+
+// Net spending for `count` months ending at `endMonth`, oldest first.
+function monthlySeries(entries, endMonth, count = 12) {
+  return Array.from({ length: count }, (_, index) => {
+    const month = shift(endMonth, index - count + 1);
+    return { month, ...totals(entries, { month }) };
+  });
+}
+
+// Net spending per game, biggest first. Games with no spending are left out.
+function gameBreakdown(entries, userGames) {
+  return userGames.map(game => ({ gameId: game.id, ...totals(entries, { gameId: game.id }) }))
+    .filter(item => item.paid || item.refunded).sort((a, b) => b.net - a.net);
+}
+return { monthlySeries, gameBreakdown };
+})();
+
+modules["./planner.mjs"] = (() => {
+const { localDate, types } = modules["./domain.mjs"];
+const { action, escape, form, gameName, gameOptions, money, option, options } = modules["./records.mjs"];
+const { budgetPreview, budgetStatus, budgetWarnRatio, hasBudget } = modules["./budget.mjs"];
+const { daysUntil, dDay, plannedInMonth, sortWishlist, wishKinds } = modules["./wishlist.mjs"];
+const { gameBreakdown, monthlySeries } = modules["./stats.mjs"];
+
+const levelText = { ok: '여유', near: '주의', full: '도달', over: '초과' };
+const levelIcon = { ok: '●', near: '▲', full: '■', over: '✕' };
+
+function budgetBar(label, item, planned = 0) {
+  const percent = Math.max(0, Math.round(item.ratio * 100));
+  const plannedPercent = planned ? Math.min(100, Math.round((Math.max(item.spent, 0) + planned) / item.limit * 100)) : 0;
+  const left = item.left >= 0 ? `${money(item.left)} 남음` : `${money(-item.left)} 초과`;
+  return `<div class="budget-line level-${item.level}">
+    <div class="budget-line-head"><strong>${escape(label)}</strong>
+      <span class="budget-badge">${levelIcon[item.level]} ${levelText[item.level]} ${percent}%</span></div>
+    <div class="budget-track" role="progressbar" aria-label="${escape(label)} 예산 사용률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(percent, 100)}">
+      ${plannedPercent > percent ? `<span class="budget-planned" style="width:${plannedPercent}%"></span>` : ''}
+      <span class="budget-used" style="width:${Math.min(percent, 100)}%"></span></div>
+    <small>${money(item.spent)} / ${money(item.limit)} · ${left}${planned ? ` · 위시리스트 예정 ${money(planned)}` : ''}</small>
+  </div>`;
+}
+
+// Budget summary for one month. Shows a set-up button when nothing is set.
+function budgetPanel(state, month = localDate().slice(0, 7), compact = false) {
+  const status = budgetStatus(state, month);
+  const label = month.replace('-', '년 ') + '월';
+  if (!hasBudget(state)) {
+    return compact ? '' : `<section class="budget-panel empty-budget"><div><strong>월 예산</strong>
+      <p class="muted">이번 달에 쓸 한도를 정해 두면 ${Math.round(budgetWarnRatio * 100)}%를 넘을 때와 초과할 때 알려드려요.</p></div>
+      ${action('budget', '예산 설정')}</section>`;
+  }
+  const lines = [];
+  if (status.total) lines.push(budgetBar('전체', status.total, plannedInMonth(state.wishlist, month)));
+  for (const item of status.games) {
+    const game = state.userGames.find(entry => entry.id === item.gameId);
+    lines.push(budgetBar(gameName(game), item, plannedInMonth(state.wishlist, month, item.gameId)));
+  }
+  const alerts = [status.total, ...status.games].filter(item => item && item.level !== 'ok');
+  return `<section class="budget-panel${compact ? ' compact' : ''}" aria-label="${label} 예산">
+    <div class="budget-panel-head"><strong>${label} 예산</strong>${compact ? '<a class="image-source" href="#spending">과금 관리 ↗</a>' : action('budget', '예산 설정')}</div>
+    ${alerts.length && !compact ? `<p class="budget-alert" role="status">${alerts.some(item => item.level === 'over') ? '✕ 예산을 초과한 항목이 있어요.' : '▲ 예산의 ' + Math.round(budgetWarnRatio * 100) + '% 이상을 썼어요.'}</p>` : ''}
+    <div class="budget-lines">${lines.join('')}</div></section>`;
+}
+
+function budgetForm(state) {
+  const budgets = state.budgets || {};
+  return form('budget', `<p class="muted">한 달 동안 쓸 한도를 원 단위로 적으세요. 비워 두면 한도 없이 지냅니다. 환불은 빼고 계산해요.</p>
+    <label>전체 월 예산 (원)<input name="total" type="number" inputmode="numeric" min="1" max="999999999" step="1" value="${escape(budgets.total)}"></label>
+    ${state.userGames.length ? `<fieldset class="budget-games"><legend>게임별 월 예산 (선택)</legend>
+      ${state.userGames.map(game => `<label>${escape(gameName(game))}<input name="game-${escape(game.id)}" type="number" inputmode="numeric" min="1" max="999999999" step="1" value="${escape(budgets.games?.[game.id])}"></label>`).join('')}
+    </fieldset>` : ''}`, 'budgets');
+}
+
+// Shown inside the payment form while the user types.
+function budgetPreviewText(state, values) {
+  const lines = budgetPreview(state, values);
+  if (!lines.length) return '';
+  return lines.map(item => {
+    const percent = Math.round(item.ratio * 100);
+    const text = item.level === 'over' ? `✕ 저장하면 ${item.label} 예산을 ${money(-item.left)} 초과해요 (${percent}%).`
+      : item.level === 'full' ? `■ 저장하면 ${item.label} 예산을 딱 다 써요.`
+      : item.level === 'near' ? `▲ 저장하면 ${item.label} 예산의 ${percent}%를 써요. ${money(item.left)} 남아요.`
+      : `● ${item.label} 예산 ${percent}% 사용 · ${money(item.left)} 남음`;
+    return `<span class="level-${item.level}">${text}</span>`;
+  }).join('');
+}
+
+function spendingTabs(tab) {
+  const links = [['', '내역'], ['stats', '통계'], ['wishlist', '위시리스트']];
+  return `<div class="game-tabs detail-tabs" role="group" aria-label="과금 관리 보기">${links.map(([id, label]) =>
+    `<a class="button secondary" href="#spending${id ? '/' + id : ''}" ${tab === id ? 'aria-current="true"' : ''}>${label}</a>`).join('')}</div>`;
+}
+
+// Monthly net spending (12 months) and per-game totals as plain HTML bars, no external library.
+function statsView(state, filters) {
+  const entries = state.transactions.filter(entry => (!filters.gameId || entry.gameId === filters.gameId) && (!filters.type || entry.type === filters.type));
+  const endMonth = filters.month || localDate().slice(0, 7);
+  const series = monthlySeries(entries, endMonth, 12);
+  const max = Math.max(1, ...series.map(item => item.net));
+  const sum = series.reduce((total, item) => total + item.net, 0);
+  const best = series.reduce((top, item) => item.net > top.net ? item : top, series[0]);
+  const periodEntries = entries.filter(entry => entry.date.slice(0, 7) >= series[0].month && entry.date.slice(0, 7) <= endMonth);
+  const breakdown = gameBreakdown(periodEntries, state.userGames);
+  const gameMax = Math.max(1, ...breakdown.map(item => item.net));
+  const range = `${series[0].month.replace('-', '.')} ~ ${endMonth.replace('-', '.')}`;
+  return `<div class="field-filters"><label>게임<select data-ledger="gameId">${option('', '모든 게임', filters.gameId)}${gameOptions(state, filters.gameId)}</select></label>
+    <label>마지막 달<input type="month" data-ledger="month" value="${escape(filters.month)}"></label>
+    <label>구매 유형<select data-ledger="type">${option('', '모든 유형', filters.type)}${options(types, filters.type)}</select></label>
+    <button class="button secondary" data-reset-ledger>초기화</button></div>
+    <dl class="metrics"><div><dt>12개월 순지출</dt><dd>${money(sum)}</dd></div><div><dt>월 평균</dt><dd>${money(Math.round(sum / 12))}</dd></div>
+      <div><dt>가장 많이 쓴 달</dt><dd>${best.net > 0 ? `${Number(best.month.slice(5))}월 · ${money(best.net)}` : '—'}</dd></div></dl>
+    <section class="chart-box" aria-labelledby="monthly-chart-title">
+      <div class="section-title"><h2 id="monthly-chart-title">월별 순지출</h2><span>${range} · 결제 − 환불</span></div>
+      <div class="month-chart" role="list">${series.map(item => {
+        const height = item.net > 0 ? Math.max(2, Math.round(item.net / max * 100)) : 0;
+        const tip = `${item.month.replace('-', '년 ')}월 순지출 ${money(item.net)} (결제 ${money(item.paid)}, 환불 ${money(item.refunded)})`;
+        return `<div class="month-bar${item.month === endMonth ? ' current' : ''}" role="listitem" title="${tip}" aria-label="${tip}" tabindex="0">
+          <span class="month-value">${item.net > 0 && (item.net === best.net || item.month === endMonth) ? compactMoney(item.net) : ''}</span>
+          <span class="month-fill" style="height:${height}%"></span>
+          <span class="month-label">${Number(item.month.slice(5))}월</span></div>`;
+      }).join('')}</div>
+    </section>
+    <section class="chart-box" aria-labelledby="game-chart-title">
+      <div class="section-title"><h2 id="game-chart-title">게임별 순지출</h2><span>${range}</span></div>
+      ${breakdown.length ? `<ul class="game-chart">${breakdown.map(item => {
+        const game = state.userGames.find(entry => entry.id === item.gameId);
+        const share = sum > 0 ? Math.round(Math.max(item.net, 0) / sum * 100) : 0;
+        return `<li title="${escape(gameName(game))} 순지출 ${money(item.net)}"><span class="game-chart-name">${escape(gameName(game))}</span>
+          <span class="game-chart-track"><span style="width:${item.net > 0 ? Math.max(1, Math.round(item.net / gameMax * 100)) : 0}%"></span></span>
+          <span class="game-chart-value">${money(item.net)}<small>${share}%</small></span></li>`;
+      }).join('')}</ul>` : '<p class="empty">이 기간에 과금 기록이 없습니다.</p>'}
+    </section>`;
+}
+
+function compactMoney(amount) {
+  if (amount >= 10000) return (Math.round(amount / 1000) / 10).toLocaleString('ko-KR') + '만';
+  return amount.toLocaleString('ko-KR');
+}
+
+function wishCard(state, item, today, editable) {
+  const game = state.userGames.find(entry => entry.id === item.gameId);
+  const days = daysUntil(item.date, today);
+  const soon = days !== null && days >= 0 && days <= 7;
+  return `<li class="wish-item${soon ? ' soon' : ''}${days !== null && days < 0 ? ' past' : ''}">
+    <span class="wish-dday">${dDay(days)}</span>
+    <div><strong>${escape(item.name)}</strong><small>${escape(gameName(game))} · ${escape(item.kind)}${item.date ? ' · ' + escape(item.date) : ''}</small>
+    ${item.memo ? `<small class="record-memo">${escape(item.memo)}</small>` : ''}</div>
+    <span class="wish-price${item.price ? '' : ' unknown'}">${item.price ? money(item.price) : '가격 미정'}</span>
+    ${editable ? `<div class="entry-actions">${action('buy-wish', '구매 기록', item.id)}${action('edit-wish', '수정', item.id)}${action('delete-wish', '삭제', item.id)}</div>` : ''}</li>`;
+}
+
+function wishlistView(state) {
+  const today = localDate();
+  const list = sortWishlist(state.wishlist);
+  const month = today.slice(0, 7);
+  const planned = plannedInMonth(state.wishlist, month);
+  const total = list.reduce((sum, item) => sum + (item.price || 0), 0);
+  return `<div class="page-heading"><h2>위시리스트</h2>${state.userGames.length ? action('wish', '위시 추가') : action('game', '게임 먼저 추가')}</div>
+    <p class="quest-period muted">사고 싶은 패키지나 다음 픽업 캐릭터를 적어 두세요. 날짜와 예상 가격을 넣으면 예산에 미리 반영해 보여드려요.</p>
+    ${list.length ? `<dl class="metrics"><div><dt>담아 둔 항목</dt><dd>${list.length}개</dd></div><div><dt>이번 달 예정</dt><dd>${money(planned)}</dd></div><div><dt>예상 합계</dt><dd>${money(total)}</dd></div></dl>
+      <ul class="entry-list wish-list">${list.map(item => wishCard(state, item, today, true)).join('')}</ul>`
+      : '<p class="empty">아직 담아 둔 항목이 없습니다. ‘위시 추가’로 갖고 싶은 패키지나 픽업 캐릭터를 등록하세요.</p>'}`;
+}
+
+// Next few dated wishes for the home page.
+function upcomingWishes(state, limit = 4) {
+  const today = localDate();
+  const list = sortWishlist(state.wishlist).filter(item => item.date && item.date >= today).slice(0, limit);
+  if (!list.length) return '';
+  return `<section class="directory" aria-labelledby="home-wish-title"><div class="section-title"><h2 id="home-wish-title">다가오는 위시리스트</h2><a class="image-source" href="#spending/wishlist">전체 보기 ↗</a></div>
+    <ul class="entry-list wish-list">${list.map(item => wishCard(state, item, today, false)).join('')}</ul></section>`;
+}
+
+function wishForm(state, item, gameId) {
+  return form('wish', `<div class="form-grid">
+    <label>게임<select name="gameId" required>${gameOptions(state, item?.gameId || gameId)}</select></label>
+    <label>종류<select name="kind">${options(wishKinds, item?.kind || wishKinds[0])}</select></label></div>
+    <label>이름<input name="name" required maxlength="100" placeholder="예: 다음 픽업 캐릭터, 신년 패키지" value="${escape(item?.name)}"></label>
+    <div class="form-grid">
+    <label>출시·구매 예정일 (선택)<input type="date" name="date" value="${escape(item?.date)}"></label>
+    <label>예상 가격 (원, 선택)<input name="price" type="number" inputmode="numeric" min="1" max="999999999" step="1" value="${escape(item?.price)}"></label></div>
+    <label>메모 (선택)<textarea name="memo" maxlength="200" rows="2">${escape(item?.memo)}</textarea></label>`, item?.id);
+}
+
+const deleteWishForm = item => form('delete-wish', `<p>‘${escape(item.name)}’을(를) 위시리스트에서 삭제하시겠습니까?</p>`, item.id);
+return { budgetPanel, budgetForm, budgetPreviewText, spendingTabs, statsView, wishlistView, upcomingWishes, wishForm, deleteWishForm };
+})();
+
 modules["./app.mjs"] = (() => {
 const { calendar, calendarView, dailyQuestCalendar, shiftMonth } = modules["./calendar.mjs"];
 const { gameImagesCheckedDate, games } = modules["./data.mjs"];
@@ -988,6 +1339,9 @@ const { localDate, statuses, totals, validateEntry } = modules["./domain.mjs"];
 const { action, addPayment, checkinLink, checkinToggle, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, questProgressBar, resetNote, spending, summary } = modules["./records.mjs"];
 const { dailyChecks, deleteQuestCompletions, gameQuests, gameToday, questCheckedDate, questCompletionsOn, questProgress, setQuestDone, validPersonalQuest, validResetHour } = modules["./quests.mjs"];
 const { officialCheckout } = modules["./store-products.mjs"];
+const { budgetForm, budgetPanel, budgetPreviewText, deleteWishForm, spendingTabs, statsView, upcomingWishes, wishForm, wishlistView } = modules["./planner.mjs"];
+const { parseBudgets, removeGameBudget } = modules["./budget.mjs"];
+const { wishError, wishFromFields } = modules["./wishlist.mjs"];
 const { checkinCheckedDate, checkinDates, checkinResetNote, checkinToday, gameCheckin, setCheckinUrl, toggleCheckin } = modules["./checkin.mjs"];
 
 const main = document.querySelector('#main');
@@ -1141,7 +1495,9 @@ function home() {
       <div class="wallet-total"><span>환불</span><strong>${money(refunded)}</strong></div>
       <a class="wallet-link" href="#spending">과금 관리 ↗</a>
     </aside></div>
+    ${budgetPanel(state, localDate(now).slice(0, 7), true)}
     ${homeQuests(state.userGames, now)}
+    ${upcomingWishes(state)}
     ${directory()}<div class="lower-grid"><section>${title('최근 과금 기록')}${entryList(state, recent, false)}</section>${sources()}</div>`;
 }
 
@@ -1194,7 +1550,12 @@ function render() {
   }
   if (route === 'library') main.innerHTML = library(state);
   else if (route === 'catalog') main.innerHTML = `<div class="page-heading"><h1>게임 정보</h1></div><div class="portal-grid"><div>${directory('rows')}</div>${sources()}</div>`;
-  else if (route === 'spending') main.innerHTML = spending(state, filters);
+  else if (route === 'spending') {
+    const view = ['stats', 'wishlist'].includes(id) ? id : '';
+    main.innerHTML = view === 'wishlist' ? `<div class="page-heading"><h1>과금 관리</h1></div>${spendingTabs(view)}${wishlistView(state)}`
+      : view === 'stats' ? `<div class="page-heading"><h1>과금 관리</h1></div>${spendingTabs(view)}${budgetPanel(state)}${statsView(state, filters)}`
+      : spending(state, filters, spendingTabs(view) + budgetPanel(state));
+  }
   else if (route === 'calendar') main.innerHTML = calendar(state);
   else if (route === 'my-game' || route === 'game') main.innerHTML = detail(id, route === 'my-game', tab);
   else main.innerHTML = home();
@@ -1242,21 +1603,47 @@ function applyEntryProduct(form, id) {
     <br>${escape(product.conditions)}`;
 }
 
+const wishTypes = { '패키지': '한정 패키지', '픽업 캐릭터': '재화 충전', '스킨': '스킨', '시즌패스': '시즌패스', '월정액': '월정액', '기타': '기타' };
+
+function fillFromWish(form, wish) {
+  form.elements.name.value = wish.name;
+  form.elements.amount.value = wish.price ?? '';
+  form.elements.type.value = wishTypes[wish.kind] || '기타';
+  form.elements.wishId.value = wish.id;
+  form.querySelector('[data-entry-source]').textContent = '실제 결제 금액을 확인하세요. 저장하면 위시리스트에서 빠집니다.';
+}
+
+function syncBudgetPreview(form) {
+  const preview = form?.querySelector('[data-budget-preview]');
+  if (!preview) return;
+  preview.innerHTML = budgetPreviewText(state, { gameId: form.elements.gameId.value, date: form.elements.date.value,
+    amount: Number(form.elements.amount.value), kind: form.elements.kind.value, id: form.dataset.id });
+}
+
 function openForm(command, id, selectedDate) {
   const game = state.userGames.find(item => item.id === id);
   const entry = state.transactions.find(item => item.id === id);
   const heading = { game: '게임 추가', 'edit-game': '게임 설정', entry: '과금 기록 추가', 'edit-entry': '과금 기록 수정',
-    'delete-entry': '과금 기록 삭제', 'delete-game': '게임 삭제', quest: '개인 퀘스트 추가' }[command];
+    'delete-entry': '과금 기록 삭제', 'delete-game': '게임 삭제', quest: '개인 퀘스트 추가', budget: '월 예산 설정',
+    wish: '위시리스트 추가', 'edit-wish': '위시리스트 수정', 'delete-wish': '위시리스트 삭제', 'buy-wish': '위시 구매 기록' }[command];
+  const wish = (state.wishlist || []).find(item => item.id === id);
   let fields;
   if (command === 'game' || game && command === 'edit-game') fields = gameForm(state, id, game);
   if (command === 'entry' || entry && command === 'edit-entry') fields = entryForm(state, id, entry, selectedDate);
   if (entry && command === 'delete-entry') fields = deleteForm(entry);
   if (game && command === 'delete-game') fields = deleteGameForm(state, game);
   if (game && command === 'quest') fields = personalQuestForm(game);
+  if (command === 'budget') fields = budgetForm(state);
+  if (command === 'wish' && state.userGames.length) fields = wishForm(state, null, id);
+  if (wish && command === 'edit-wish') fields = wishForm(state, wish);
+  if (wish && command === 'delete-wish') fields = deleteWishForm(wish);
+  if (wish && command === 'buy-wish') fields = entryForm(state, wish.gameId);
   if (!fields) return;
   dialog.innerHTML = `<h2 id="dialog-title">${heading}</h2>${fields}`;
   syncGameName();
   syncEntryProducts(dialog.querySelector('form'));
+  if (wish && command === 'buy-wish') fillFromWish(dialog.querySelector('form'), wish);
+  syncBudgetPreview(dialog.querySelector('form'));
   if (dialog.open) dialog.querySelector('[data-close]')?.focus();
   else dialog.showModal();
 }
@@ -1299,6 +1686,7 @@ dialog.addEventListener('submit', event => {
         if (!game) throw new Error('기록이 변경되었습니다. 닫은 뒤 다시 열어주세요.');
         if (gameRecords(next, game).length) throw new Error('과금·퀘스트 기록이 남아 있어 삭제할 수 없습니다. 플레이 종료로 바꾸세요.');
         next.userGames = next.userGames.filter(item => item.id !== id);
+        removeGameBudget(next, id);
         return;
       }
       if (mode === 'delete-quest-records') {
@@ -1307,6 +1695,29 @@ dialog.addEventListener('submit', event => {
         if (!keys.size) throw new Error('삭제할 완료 기록을 선택하세요.');
         if (!game) throw new Error('등록된 게임을 찾을 수 없습니다.');
         deleteQuestCompletions(game, fields.date, keys);
+        return;
+      }
+      if (mode === 'budget') {
+        const budgets = parseBudgets(fields, next.userGames.map(game => game.id));
+        if (Object.keys(budgets).length) next.budgets = budgets;
+        else delete next.budgets;
+        return;
+      }
+      if (mode === 'wish' || mode === 'delete-wish') {
+        const existing = (next.wishlist || []).find(item => item.id === id);
+        if (form.dataset.id && !existing) throw new Error('기록이 변경되었습니다. 닫은 뒤 다시 열어주세요.');
+        if (mode === 'delete-wish') {
+          next.wishlist = next.wishlist.filter(item => item.id !== id);
+          return;
+        }
+        const item = wishFromFields(fields, id, timestamp, existing);
+        const problem = wishError(item, new Set(next.userGames.map(game => game.id)));
+        if (problem) throw new Error(problem);
+        next.wishlist ??= [];
+        if (existing) {
+          for (const key of ['date', 'price', 'memo']) delete existing[key];
+          Object.assign(existing, item);
+        } else next.wishlist.push(item);
         return;
       }
       if (mode === 'quest') {
@@ -1328,10 +1739,12 @@ dialog.addEventListener('submit', event => {
       if (form.dataset.form === 'game') saveGame(fields, next, id, timestamp);
       else if (form.dataset.form === 'delete') next.transactions = next.transactions.filter(item => item.id !== id);
       else {
-        const value = { ...fields, id, name: fields.name.trim(), eventName: fields.eventName.trim(), amount: Number(fields.amount), createdAt: entry?.createdAt || timestamp, updatedAt: timestamp };
+        const { wishId, ...entryFields } = fields;
+        const value = { ...entryFields, id, name: fields.name.trim(), eventName: fields.eventName.trim(), amount: Number(fields.amount), createdAt: entry?.createdAt || timestamp, updatedAt: timestamp };
         validateEntry(value, next);
         if (entry) Object.assign(entry, value);
         else next.transactions.push(value);
+        if (wishId && next.wishlist) next.wishlist = next.wishlist.filter(item => item.id !== wishId);
       }
     });
     warning.hidden = true;
@@ -1347,15 +1760,20 @@ dialog.addEventListener('submit', event => {
     if (mode === 'delete-game') main.querySelector('[data-action="game"]')?.focus();
     else if (mode === 'delete-quest-records') {
       (main.querySelector(`[data-quest-date="${CSS.escape(fields.date)}"]:enabled`) || main.querySelector('#quest-calendar-heading'))?.focus();
-    } else if (opener) main.querySelector(mode === 'quest' ? '[data-action="quest"]'
+    } else if (opener) main.querySelector(mode === 'quest' ? '[data-action="quest"]' : mode === 'budget' ? '[data-action="budget"]'
+      : mode.includes('wish') ? '[data-action="wish"]'
       : '[data-action="entry"], [data-action="game"], [data-action="edit-game"]')?.focus();
   } catch (failure) {
     error.textContent = failure.name === 'Error' ? failure.message : '기록을 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
     error.hidden = false;
   }
 });
+dialog.addEventListener('input', event => {
+  if (event.target.form?.dataset.form === 'entry') syncBudgetPreview(event.target.form);
+});
 dialog.addEventListener('change', event => {
   const field = event.target;
+  if (field.form?.dataset.form === 'entry') queueMicrotask(() => syncBudgetPreview(field.form));
   if (field.name === 'catalogId') syncGameName();
   if (field.name === 'cycle') {
     field.form.querySelector('[data-quest-start]').hidden = field.value !== 'biweekly';
@@ -1585,7 +2003,7 @@ backupFile.addEventListener('change', async () => {
   const count = value => Array.isArray(value) ? value.length : 0;
   dialog.innerHTML = `<h2 id="dialog-title">백업 가져오기</h2><form data-form="restore" class="record-form">
     <p>${escape(file.name)}${exportedAt ? ` · ${escape(exportedAt.slice(0, 10))} 내보냄` : ''}</p>
-    <p>게임 ${count(data.userGames)}개, 과금 기록 ${count(data.transactions)}건을 불러옵니다. 지금 이 브라우저의 기록은 모두 백업 내용으로 바뀝니다.</p>
+    <p>게임 ${count(data.userGames)}개, 과금 기록 ${count(data.transactions)}건${count(data.wishlist) ? `, 위시리스트 ${count(data.wishlist)}개` : ''}${data.budgets ? ', 월 예산' : ''}을 불러옵니다. 지금 이 브라우저의 기록은 모두 백업 내용으로 바뀝니다.</p>
     <p class="form-error" role="alert" hidden></p>
     <div class="form-actions"><button type="button" class="button secondary" data-close>취소</button><button class="button" type="submit">복원</button></div></form>`;
   dialog.showModal();

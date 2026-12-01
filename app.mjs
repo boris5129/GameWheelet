@@ -6,6 +6,9 @@ import { localDate, statuses, totals, validateEntry } from './domain.mjs';
 import { action, addPayment, checkinLink, checkinToggle, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, questProgressBar, resetNote, spending, summary } from './records.mjs';
 import { dailyChecks, deleteQuestCompletions, gameQuests, gameToday, questCheckedDate, questCompletionsOn, questProgress, setQuestDone, validPersonalQuest, validResetHour } from './quests.mjs';
 import { officialCheckout } from './store-products.mjs';
+import { budgetForm, budgetPanel, budgetPreviewText, deleteWishForm, spendingTabs, statsView, upcomingWishes, wishForm, wishlistView } from './planner.mjs';
+import { parseBudgets, removeGameBudget } from './budget.mjs';
+import { wishError, wishFromFields } from './wishlist.mjs';
 import { checkinCheckedDate, checkinDates, checkinResetNote, checkinToday, gameCheckin, setCheckinUrl, toggleCheckin } from './checkin.mjs';
 
 const main = document.querySelector('#main');
@@ -159,7 +162,9 @@ function home() {
       <div class="wallet-total"><span>환불</span><strong>${money(refunded)}</strong></div>
       <a class="wallet-link" href="#spending">과금 관리 ↗</a>
     </aside></div>
+    ${budgetPanel(state, localDate(now).slice(0, 7), true)}
     ${homeQuests(state.userGames, now)}
+    ${upcomingWishes(state)}
     ${directory()}<div class="lower-grid"><section>${title('최근 과금 기록')}${entryList(state, recent, false)}</section>${sources()}</div>`;
 }
 
@@ -212,7 +217,12 @@ function render() {
   }
   if (route === 'library') main.innerHTML = library(state);
   else if (route === 'catalog') main.innerHTML = `<div class="page-heading"><h1>게임 정보</h1></div><div class="portal-grid"><div>${directory('rows')}</div>${sources()}</div>`;
-  else if (route === 'spending') main.innerHTML = spending(state, filters);
+  else if (route === 'spending') {
+    const view = ['stats', 'wishlist'].includes(id) ? id : '';
+    main.innerHTML = view === 'wishlist' ? `<div class="page-heading"><h1>과금 관리</h1></div>${spendingTabs(view)}${wishlistView(state)}`
+      : view === 'stats' ? `<div class="page-heading"><h1>과금 관리</h1></div>${spendingTabs(view)}${budgetPanel(state)}${statsView(state, filters)}`
+      : spending(state, filters, spendingTabs(view) + budgetPanel(state));
+  }
   else if (route === 'calendar') main.innerHTML = calendar(state);
   else if (route === 'my-game' || route === 'game') main.innerHTML = detail(id, route === 'my-game', tab);
   else main.innerHTML = home();
@@ -260,21 +270,47 @@ function applyEntryProduct(form, id) {
     <br>${escape(product.conditions)}`;
 }
 
+const wishTypes = { '패키지': '한정 패키지', '픽업 캐릭터': '재화 충전', '스킨': '스킨', '시즌패스': '시즌패스', '월정액': '월정액', '기타': '기타' };
+
+function fillFromWish(form, wish) {
+  form.elements.name.value = wish.name;
+  form.elements.amount.value = wish.price ?? '';
+  form.elements.type.value = wishTypes[wish.kind] || '기타';
+  form.elements.wishId.value = wish.id;
+  form.querySelector('[data-entry-source]').textContent = '실제 결제 금액을 확인하세요. 저장하면 위시리스트에서 빠집니다.';
+}
+
+function syncBudgetPreview(form) {
+  const preview = form?.querySelector('[data-budget-preview]');
+  if (!preview) return;
+  preview.innerHTML = budgetPreviewText(state, { gameId: form.elements.gameId.value, date: form.elements.date.value,
+    amount: Number(form.elements.amount.value), kind: form.elements.kind.value, id: form.dataset.id });
+}
+
 function openForm(command, id, selectedDate) {
   const game = state.userGames.find(item => item.id === id);
   const entry = state.transactions.find(item => item.id === id);
   const heading = { game: '게임 추가', 'edit-game': '게임 설정', entry: '과금 기록 추가', 'edit-entry': '과금 기록 수정',
-    'delete-entry': '과금 기록 삭제', 'delete-game': '게임 삭제', quest: '개인 퀘스트 추가' }[command];
+    'delete-entry': '과금 기록 삭제', 'delete-game': '게임 삭제', quest: '개인 퀘스트 추가', budget: '월 예산 설정',
+    wish: '위시리스트 추가', 'edit-wish': '위시리스트 수정', 'delete-wish': '위시리스트 삭제', 'buy-wish': '위시 구매 기록' }[command];
+  const wish = (state.wishlist || []).find(item => item.id === id);
   let fields;
   if (command === 'game' || game && command === 'edit-game') fields = gameForm(state, id, game);
   if (command === 'entry' || entry && command === 'edit-entry') fields = entryForm(state, id, entry, selectedDate);
   if (entry && command === 'delete-entry') fields = deleteForm(entry);
   if (game && command === 'delete-game') fields = deleteGameForm(state, game);
   if (game && command === 'quest') fields = personalQuestForm(game);
+  if (command === 'budget') fields = budgetForm(state);
+  if (command === 'wish' && state.userGames.length) fields = wishForm(state, null, id);
+  if (wish && command === 'edit-wish') fields = wishForm(state, wish);
+  if (wish && command === 'delete-wish') fields = deleteWishForm(wish);
+  if (wish && command === 'buy-wish') fields = entryForm(state, wish.gameId);
   if (!fields) return;
   dialog.innerHTML = `<h2 id="dialog-title">${heading}</h2>${fields}`;
   syncGameName();
   syncEntryProducts(dialog.querySelector('form'));
+  if (wish && command === 'buy-wish') fillFromWish(dialog.querySelector('form'), wish);
+  syncBudgetPreview(dialog.querySelector('form'));
   if (dialog.open) dialog.querySelector('[data-close]')?.focus();
   else dialog.showModal();
 }
@@ -317,6 +353,7 @@ dialog.addEventListener('submit', event => {
         if (!game) throw new Error('기록이 변경되었습니다. 닫은 뒤 다시 열어주세요.');
         if (gameRecords(next, game).length) throw new Error('과금·퀘스트 기록이 남아 있어 삭제할 수 없습니다. 플레이 종료로 바꾸세요.');
         next.userGames = next.userGames.filter(item => item.id !== id);
+        removeGameBudget(next, id);
         return;
       }
       if (mode === 'delete-quest-records') {
@@ -325,6 +362,29 @@ dialog.addEventListener('submit', event => {
         if (!keys.size) throw new Error('삭제할 완료 기록을 선택하세요.');
         if (!game) throw new Error('등록된 게임을 찾을 수 없습니다.');
         deleteQuestCompletions(game, fields.date, keys);
+        return;
+      }
+      if (mode === 'budget') {
+        const budgets = parseBudgets(fields, next.userGames.map(game => game.id));
+        if (Object.keys(budgets).length) next.budgets = budgets;
+        else delete next.budgets;
+        return;
+      }
+      if (mode === 'wish' || mode === 'delete-wish') {
+        const existing = (next.wishlist || []).find(item => item.id === id);
+        if (form.dataset.id && !existing) throw new Error('기록이 변경되었습니다. 닫은 뒤 다시 열어주세요.');
+        if (mode === 'delete-wish') {
+          next.wishlist = next.wishlist.filter(item => item.id !== id);
+          return;
+        }
+        const item = wishFromFields(fields, id, timestamp, existing);
+        const problem = wishError(item, new Set(next.userGames.map(game => game.id)));
+        if (problem) throw new Error(problem);
+        next.wishlist ??= [];
+        if (existing) {
+          for (const key of ['date', 'price', 'memo']) delete existing[key];
+          Object.assign(existing, item);
+        } else next.wishlist.push(item);
         return;
       }
       if (mode === 'quest') {
@@ -346,10 +406,12 @@ dialog.addEventListener('submit', event => {
       if (form.dataset.form === 'game') saveGame(fields, next, id, timestamp);
       else if (form.dataset.form === 'delete') next.transactions = next.transactions.filter(item => item.id !== id);
       else {
-        const value = { ...fields, id, name: fields.name.trim(), eventName: fields.eventName.trim(), amount: Number(fields.amount), createdAt: entry?.createdAt || timestamp, updatedAt: timestamp };
+        const { wishId, ...entryFields } = fields;
+        const value = { ...entryFields, id, name: fields.name.trim(), eventName: fields.eventName.trim(), amount: Number(fields.amount), createdAt: entry?.createdAt || timestamp, updatedAt: timestamp };
         validateEntry(value, next);
         if (entry) Object.assign(entry, value);
         else next.transactions.push(value);
+        if (wishId && next.wishlist) next.wishlist = next.wishlist.filter(item => item.id !== wishId);
       }
     });
     warning.hidden = true;
@@ -365,15 +427,20 @@ dialog.addEventListener('submit', event => {
     if (mode === 'delete-game') main.querySelector('[data-action="game"]')?.focus();
     else if (mode === 'delete-quest-records') {
       (main.querySelector(`[data-quest-date="${CSS.escape(fields.date)}"]:enabled`) || main.querySelector('#quest-calendar-heading'))?.focus();
-    } else if (opener) main.querySelector(mode === 'quest' ? '[data-action="quest"]'
+    } else if (opener) main.querySelector(mode === 'quest' ? '[data-action="quest"]' : mode === 'budget' ? '[data-action="budget"]'
+      : mode.includes('wish') ? '[data-action="wish"]'
       : '[data-action="entry"], [data-action="game"], [data-action="edit-game"]')?.focus();
   } catch (failure) {
     error.textContent = failure.name === 'Error' ? failure.message : '기록을 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
     error.hidden = false;
   }
 });
+dialog.addEventListener('input', event => {
+  if (event.target.form?.dataset.form === 'entry') syncBudgetPreview(event.target.form);
+});
 dialog.addEventListener('change', event => {
   const field = event.target;
+  if (field.form?.dataset.form === 'entry') queueMicrotask(() => syncBudgetPreview(field.form));
   if (field.name === 'catalogId') syncGameName();
   if (field.name === 'cycle') {
     field.form.querySelector('[data-quest-start]').hidden = field.value !== 'biweekly';
@@ -603,7 +670,7 @@ backupFile.addEventListener('change', async () => {
   const count = value => Array.isArray(value) ? value.length : 0;
   dialog.innerHTML = `<h2 id="dialog-title">백업 가져오기</h2><form data-form="restore" class="record-form">
     <p>${escape(file.name)}${exportedAt ? ` · ${escape(exportedAt.slice(0, 10))} 내보냄` : ''}</p>
-    <p>게임 ${count(data.userGames)}개, 과금 기록 ${count(data.transactions)}건을 불러옵니다. 지금 이 브라우저의 기록은 모두 백업 내용으로 바뀝니다.</p>
+    <p>게임 ${count(data.userGames)}개, 과금 기록 ${count(data.transactions)}건${count(data.wishlist) ? `, 위시리스트 ${count(data.wishlist)}개` : ''}${data.budgets ? ', 월 예산' : ''}을 불러옵니다. 지금 이 브라우저의 기록은 모두 백업 내용으로 바뀝니다.</p>
     <p class="form-error" role="alert" hidden></p>
     <div class="form-actions"><button type="button" class="button secondary" data-close>취소</button><button class="button" type="submit">복원</button></div></form>`;
   dialog.showModal();
