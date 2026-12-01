@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { totals, validateEntry } from '../domain.mjs';
 import { productError } from '../product-domain.mjs';
-import { readState, updateState } from '../storage.mjs';
+import { readState, replaceState, updateState } from '../storage.mjs';
+import { backupFileName, createBackup, parseBackup } from '../backup.mjs';
 import { dailyChecks, deleteQuestCompletions, gameQuests, questCompletionsOn, setQuestCompletion, toggleDailyCheck } from '../quests.mjs';
 import { storeProducts } from '../store-products.mjs';
 
@@ -153,4 +154,36 @@ test('과금 캘린더는 윤년, 월 경계, 날짜별 환불과 게임 필터�
   assert.equal(month.paymentCount, 1);
   assert.equal(month.paidDays, 1);
   assert.equal(month.peak[0], '2024-02-29');
+});
+
+test('백업 파일을 만들고 검증한 뒤 저장 기록을 교체한다', () => {
+  const game = { id: 'g', catalogId: '', name: '게임', status: '플레이 중', createdAt: '', updatedAt: '' };
+  const entry = { id: 'e', gameId: 'g', date: '2020-02-29', name: '패스', kind: 'payment', type: '월정액',
+    platform: 'Steam', amount: 5000, createdAt: '', updatedAt: '' };
+  const saved = { schemaVersion: 2, userGames: [game], transactions: [entry], products: [] };
+  assert.equal(backupFileName('2026-12-01'), 'gamewallet-backup-2026-12-01.json');
+  const text = createBackup(saved, '2026-12-01T00:00:00.000Z');
+  assert.deepEqual(parseBackup(text), { exportedAt: '2026-12-01T00:00:00.000Z', data: saved });
+  assert.throws(() => parseBackup('{'), /JSON/);
+  assert.throws(() => parseBackup(JSON.stringify(saved)), /겜계부에서 내보낸/);
+  assert.throws(() => parseBackup(JSON.stringify({ app: 'game-wallet', backupVersion: 2, data: saved })), /겜계부에서 내보낸/);
+
+  const values = new Map([['game-wallet', JSON.stringify({ schemaVersion: 2, userGames: [], transactions: [], products: [] })]]);
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
+  });
+  try {
+    const before = values.get('game-wallet');
+    assert.throws(() => replaceState({ ...saved, transactions: [{ ...entry, gameId: 'missing' }] }), /백업의 기록/);
+    assert.equal(values.get('game-wallet'), before);
+    assert.deepEqual(replaceState(saved), saved);
+    assert.deepEqual(readState(), saved);
+    const legacy = { schemaVersion: 1, userGames: [game], transactions: [entry] };
+    assert.deepEqual(replaceState(legacy), saved);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+    else delete globalThis.localStorage;
+  }
 });

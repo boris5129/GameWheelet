@@ -158,3 +158,45 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     await browser.close();
   }
 });
+
+test('기록을 JSON 백업으로 내보내고 다른 상태에서 복원한다', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const game = { id: 'g', catalogId: '', name: '백업 게임', status: '플레이 중', createdAt: '', updatedAt: '' };
+    const entry = { id: 'e', gameId: 'g', date: '2026-11-03', name: '백업 결제', kind: 'payment', type: '월정액',
+      platform: 'Steam', amount: 7700, createdAt: '', updatedAt: '' };
+    await page.goto(baseURL);
+    await page.evaluate(saved => localStorage.setItem('game-wallet', JSON.stringify(saved)),
+      { schemaVersion: 2, userGames: [game], transactions: [entry], products: [] });
+    await page.reload();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '백업 내보내기' }).click()]);
+    assert.match(download.suggestedFilename(), /^gamewallet-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    const file = await download.path();
+    const backup = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
+    assert.equal(backup.data.transactions[0].name, '백업 결제');
+
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    const dialog = page.getByRole('dialog');
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: '백업 가져오기' }).click();
+    await (await chooser).setFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{') });
+    await page.locator('#storage-warning').getByText('백업 파일이 올바른 JSON 형식이 아닙니다.').waitFor();
+    const second = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: '백업 가져오기' }).click();
+    await (await second).setFiles(file);
+    await dialog.getByText('게임 1개, 과금 기록 1건').waitFor();
+    await dialog.getByRole('button', { name: '복원' }).click();
+    await page.getByRole('navigation').getByRole('link', { name: '과금 관리', exact: true }).click();
+    await page.locator('.entry-list').getByText('백업 결제').waitFor();
+    assert.equal(await page.locator('#storage-warning').isHidden(), true);
+    await page.reload();
+    await page.locator('.entry-list').getByText('백업 결제').waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

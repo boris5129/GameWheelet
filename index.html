@@ -23,7 +23,9 @@
 </header>
 <p class="shell storage-warning" id="storage-warning" role="alert" hidden></p>
 <main class="shell" id="main"></main>
-<footer class="shell footer"><span>겜계부 / Game Wallet</span><span>개인 기록은 이 브라우저에 저장됩니다</span></footer>
+<footer class="shell footer"><span>겜계부 / Game Wallet</span><div class="backup-tools"><span>개인 기록은 이 브라우저에 저장됩니다</span>
+<button type="button" class="button secondary" data-backup-export>백업 내보내기</button><button type="button" class="button secondary" data-backup-import>백업 가져오기</button>
+<input type="file" accept="application/json,.json" data-backup-file hidden aria-label="백업 파일 선택"></div></footer>
 <dialog aria-labelledby="dialog-title"></dialog>
 </body>
 </html>

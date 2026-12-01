@@ -737,13 +737,47 @@ function updateState(change) {
   localStorage.setItem(key, JSON.stringify(state));
   return state;
 }
-return { readState, updateState };
+
+function replaceState(stored) {
+  const state = stored?.schemaVersion === 1 ? { ...stored, schemaVersion: 2, products: [] } : stored;
+  if (!validState(state)) throw new Error('백업의 기록 형식이나 버전을 확인할 수 없습니다.');
+  localStorage.setItem(key, JSON.stringify(state));
+  return state;
+}
+return { readState, updateState, replaceState };
+})();
+
+modules["./backup.mjs"] = (() => {
+const app = 'game-wallet';
+const maxSize = 5 * 1024 * 1024;
+
+const backupFileName = date => `gamewallet-backup-${date}.json`;
+
+function createBackup(state, exportedAt = new Date().toISOString()) {
+  return JSON.stringify({ app, backupVersion: 1, exportedAt, data: state }, null, 2);
+}
+
+function parseBackup(text) {
+  if (typeof text !== 'string' || text.length > maxSize) throw new Error('백업 파일이 너무 크거나 읽을 수 없습니다.');
+  let backup;
+  try {
+    backup = JSON.parse(text);
+  } catch {
+    throw new Error('백업 파일이 올바른 JSON 형식이 아닙니다.');
+  }
+  if (backup?.app !== app || backup.backupVersion !== 1 || typeof backup.data !== 'object' || backup.data === null) {
+    throw new Error('겜계부에서 내보낸 백업 파일이 아닙니다.');
+  }
+  return { exportedAt: typeof backup.exportedAt === 'string' ? backup.exportedAt : '', data: backup.data };
+}
+return { backupFileName, createBackup, parseBackup };
 })();
 
 modules["./app.mjs"] = (() => {
 const { calendar, calendarView, dailyQuestCalendar, shiftMonth } = modules["./calendar.mjs"];
 const { gameImagesCheckedDate, games } = modules["./data.mjs"];
-const { readState, updateState } = modules["./storage.mjs"];
+const { readState, replaceState, updateState } = modules["./storage.mjs"];
+const { backupFileName, createBackup, parseBackup } = modules["./backup.mjs"];
 const { localDate, statuses, totals, validateEntry } = modules["./domain.mjs"];
 const { action, addPayment, deleteForm, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, spending, summary } = modules["./records.mjs"];
 const { dailyChecks, deleteQuestCompletions, gameQuests, questCheckedDate, questCompletionsOn, setQuestCompletion, toggleDailyCheck, validPersonalQuest } = modules["./quests.mjs"];
@@ -1215,6 +1249,71 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('storage', () => {
   load();
   render();
+});
+const backupFile = document.querySelector('[data-backup-file]');
+let pendingBackup = null;
+
+function showBackupError(message) {
+  warning.textContent = message;
+  warning.hidden = false;
+}
+
+document.querySelector('[data-backup-export]').addEventListener('click', () => {
+  let text;
+  try {
+    text = createBackup(readState());
+  } catch {
+    showBackupError('저장된 기록을 읽을 수 없어 백업을 만들지 못했습니다.');
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.download = backupFileName(localDate());
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+document.querySelector('[data-backup-import]').addEventListener('click', () => backupFile.click());
+backupFile.addEventListener('change', async () => {
+  const [file] = backupFile.files;
+  backupFile.value = '';
+  if (!file) return;
+  try {
+    pendingBackup = parseBackup(await file.text());
+  } catch (failure) {
+    showBackupError(failure.name === 'Error' ? failure.message : '백업 파일을 읽을 수 없습니다.');
+    return;
+  }
+  const { data, exportedAt } = pendingBackup;
+  const count = value => Array.isArray(value) ? value.length : 0;
+  dialog.innerHTML = `<h2 id="dialog-title">백업 가져오기</h2><form data-form="restore" class="record-form">
+    <p>${escape(file.name)}${exportedAt ? ` · ${escape(exportedAt.slice(0, 10))} 내보냄` : ''}</p>
+    <p>게임 ${count(data.userGames)}개, 과금 기록 ${count(data.transactions)}건을 불러옵니다. 지금 이 브라우저의 기록은 모두 백업 내용으로 바뀝니다.</p>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="form-actions"><button type="button" class="button secondary" data-close>취소</button><button class="button" type="submit">복원</button></div></form>`;
+  dialog.showModal();
+});
+dialog.addEventListener('submit', event => {
+  if (event.target.dataset.form !== 'restore') return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const error = event.target.querySelector('.form-error');
+  try {
+    if (!pendingBackup) throw new Error('백업 파일을 다시 선택하세요.');
+    state = replaceState(pendingBackup.data);
+  } catch (failure) {
+    error.textContent = failure.name === 'Error' ? failure.message : '기록을 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
+    error.hidden = false;
+    return;
+  }
+  pendingBackup = null;
+  warning.hidden = true;
+  dialog.close();
+  render();
+}, true);
+dialog.addEventListener('close', () => {
+  pendingBackup = null;
 });
 load();
 render();
