@@ -31,3 +31,11 @@ export function updateState(change) {
   localStorage.setItem(key, JSON.stringify(state));
   return state;
 }
+
+export function readRawState() {
+  return localStorage.getItem(key);
+}
+
+export function resetState() {
+  localStorage.removeItem(key);
+}

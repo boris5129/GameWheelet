@@ -158,3 +158,37 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     await browser.close();
   }
 });
+
+test('손상된 저장 기록은 원본을 내보내고 확인 후 초기화할 수 있다', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  try {
+    const page = await browser.newPage({ acceptDownloads: true });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(baseURL);
+    const broken = '{"schemaVersion":2,"userGames":[';
+    await page.evaluate(raw => localStorage.setItem('game-wallet', raw), broken);
+    await page.reload();
+    const warning = page.locator('#storage-warning');
+    await warning.getByText('손상되어').waitFor();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      warning.getByRole('button', { name: '원본 데이터 내보내기' }).click(),
+    ]);
+    assert.match(download.suggestedFilename(), /^game-wallet-backup-\d{4}-\d{2}-\d{2}\.txt$/);
+    const chunks = [];
+    for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+    assert.equal(Buffer.concat(chunks).toString('utf8'), broken);
+
+    await warning.getByRole('button', { name: '초기화', exact: true }).click();
+    await warning.getByRole('button', { name: '취소' }).click();
+    assert.equal(await page.evaluate(() => localStorage.getItem('game-wallet')), broken);
+    await warning.getByRole('button', { name: '초기화', exact: true }).click();
+    await warning.getByRole('button', { name: '초기화 확인' }).click();
+    await warning.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => localStorage.getItem('game-wallet')), null);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

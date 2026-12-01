@@ -737,13 +737,21 @@ function updateState(change) {
   localStorage.setItem(key, JSON.stringify(state));
   return state;
 }
-return { readState, updateState };
+
+function readRawState() {
+  return localStorage.getItem(key);
+}
+
+function resetState() {
+  localStorage.removeItem(key);
+}
+return { readState, updateState, readRawState, resetState };
 })();
 
 modules["./app.mjs"] = (() => {
 const { calendar, calendarView, dailyQuestCalendar, shiftMonth } = modules["./calendar.mjs"];
 const { gameImagesCheckedDate, games } = modules["./data.mjs"];
-const { readState, updateState } = modules["./storage.mjs"];
+const { readRawState, readState, resetState, updateState } = modules["./storage.mjs"];
 const { localDate, statuses, totals, validateEntry } = modules["./domain.mjs"];
 const { action, addPayment, deleteForm, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, spending, summary } = modules["./records.mjs"];
 const { dailyChecks, deleteQuestCompletions, gameQuests, questCheckedDate, questCompletionsOn, setQuestCompletion, toggleDailyCheck, validPersonalQuest } = modules["./quests.mjs"];
@@ -792,10 +800,51 @@ function load() {
     warning.hidden = true;
   } catch {
     state = { userGames: [], transactions: [], products: [] };
-    warning.textContent = '저장된 데이터를 읽을 수 없습니다. 브라우저 저장소 설정을 확인하세요.';
+    let raw = null;
+    try {
+      raw = readRawState();
+    } catch {}
+    warning.innerHTML = raw === null
+      ? '저장된 데이터를 읽을 수 없습니다. 브라우저 저장소 설정을 확인하세요.'
+      : `저장된 기록이 손상되어 읽을 수 없습니다. 원본을 내보내 보관한 뒤 초기화하면 다시 사용할 수 있습니다.
+        <span class="recovery-actions"><button type="button" class="button secondary" data-recovery="export">원본 데이터 내보내기</button>
+        <button type="button" class="button secondary" data-recovery="reset">초기화</button></span>`;
     warning.hidden = false;
   }
 }
+
+function exportRawState() {
+  const raw = readRawState();
+  if (raw === null) return;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([raw], { type: 'text/plain' }));
+  link.download = `game-wallet-backup-${localDate()}.txt`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 0);
+}
+
+warning.addEventListener('click', event => {
+  const command = event.target.closest('[data-recovery]')?.dataset.recovery;
+  const actions = warning.querySelector('.recovery-actions');
+  if (!command || !actions) return;
+  try {
+    if (command === 'export') exportRawState();
+    if (command === 'reset') {
+      actions.innerHTML = `<span>내보내지 않은 원본은 되돌릴 수 없습니다. 초기화할까요?</span>
+        <button type="button" class="button" data-recovery="confirm-reset">초기화 확인</button>
+        <button type="button" class="button secondary" data-recovery="cancel-reset">취소</button>`;
+      actions.querySelector('[data-recovery="cancel-reset"]').focus();
+    }
+    if (command === 'cancel-reset') load();
+    if (command === 'confirm-reset') {
+      resetState();
+      load();
+      render();
+    }
+  } catch {
+    warning.textContent = '브라우저 저장소에 접근할 수 없습니다. 브라우저 저장소 설정을 확인하세요.';
+  }
+});
 
 const title = (name, note = '') => `<div class="section-title"><h2>${name}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 const symbol = game => `<span class="symbol ${game.art}" aria-hidden="true">${game.initial}</span>`;
