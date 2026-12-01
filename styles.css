@@ -25,6 +25,9 @@
   --price:#d7261e;--warn:#1c58b8;--tint:#e8f0fb;
   color:var(--ink);background:var(--bg);
 }
+/* 로고·메뉴 글꼴: 무료 글꼴(SIL OFL) 파일을 assets/fonts에 함께 넣어 인터넷 없이도 보입니다 */
+@font-face{font-family:"GW Logo";src:url("assets/fonts/BlackHanSans.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"GW Menu";src:url("assets/fonts/DoHyeon.woff2") format("woff2");font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);font-size:14px}
 :root:not([data-theme=light]) body{background:radial-gradient(ellipse 90% 520px at 50% 0,#2a4560 0%,transparent 100%),var(--bg)}
@@ -41,9 +44,9 @@ small{display:block;color:var(--sub);font-size:11px;margin-top:3px}
 .site{background:var(--bg-top);border-bottom:1px solid #000;padding-bottom:12px}
 [data-theme=light] .site{border-bottom:1px solid var(--line);padding-bottom:0}
 .top{min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-.brand{display:flex;align-items:center;gap:9px;font-size:20px;line-height:1.1;font-weight:900;letter-spacing:-.03em;color:var(--strong)}
-.brand small{display:inline;margin:0 0 0 7px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--sub)}
-.mark{width:32px;height:32px;display:grid;place-items:center;border-radius:3px;background:linear-gradient(135deg,#66c0f4,#1f5c99);color:#fff;font-size:19px;font-weight:900}
+.brand{display:flex;align-items:center;gap:9px;font-family:"GW Logo",sans-serif;font-size:23px;line-height:1.1;font-weight:400;letter-spacing:0;color:var(--strong)}
+.brand small{display:inline;margin:0 0 0 7px;font-size:14px;font-weight:400;letter-spacing:.04em;color:var(--sub)}
+.mark{width:32px;height:32px;display:grid;place-items:center;border-radius:3px;background:linear-gradient(135deg,#66c0f4,#1f5c99);color:#fff;font-size:20px;font-weight:400}
 [data-theme=light] .mark{background:linear-gradient(135deg,#ff8a2a,#e25e08)}
 .accent{color:var(--accent)}
 .header-tools{display:flex;align-items:center;gap:10px;min-width:0}
@@ -53,7 +56,7 @@ small{display:block;color:var(--sub);font-size:11px;margin-top:3px}
 .subnav{display:flex;align-items:stretch;justify-content:space-between;gap:12px;height:38px;background:var(--nav);box-shadow:0 0 3px #00000066;border-radius:1px}
 [data-theme=light] .subnav{width:100%;max-width:none;box-shadow:none;border-radius:0;padding-inline:max(24px,calc((100% - 1180px)/2))}
 .modes{display:flex;align-items:stretch;overflow-x:auto;scrollbar-width:none}
-.modes a{display:flex;align-items:center;padding:0 16px;color:var(--nav-ink);font-size:14px;font-weight:700;white-space:nowrap;border-bottom:2px solid transparent}
+.modes a{display:flex;align-items:center;padding:0 16px;color:var(--nav-ink);font-family:"GW Menu",sans-serif;font-size:17px;font-weight:400;letter-spacing:.02em;white-space:nowrap;border-bottom:2px solid transparent}
 .modes a:hover{background:var(--nav-active)}
 .modes a[aria-current]{background:var(--nav-active);border-bottom-color:#fff}
 .search{display:flex;align-items:center;gap:6px;margin:5px 5px 5px 0;padding:0 4px 0 9px;background:#316282;border:1px solid #0000004d;border-radius:3px;color:#fff;font-size:17px}
@@ -244,7 +247,7 @@ dialog form{display:flex;justify-content:end}
 .detail-art img{width:100%;height:100%;display:block;object-fit:cover;object-position:center}
 .detail-art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0d1620 0%,#0d1620b8 28%,transparent 75%)}
 .game-tabs{display:flex;flex-wrap:wrap;gap:0;margin:0 0 10px;border-bottom:2px solid var(--accent)}
-.game-tabs .button{border-radius:0;margin:0 2px 0 0;background:var(--btn2);color:var(--btn2-ink);border:0}
+.game-tabs .button{font-family:"GW Menu",sans-serif;font-size:15px;font-weight:400;letter-spacing:.02em;border-radius:0;margin:0 2px 0 0;background:var(--btn2);color:var(--btn2-ink);border:0}
 .game-tabs .button:hover{background:var(--btn2-hover);color:#fff}
 .game-tabs [aria-current],.game-tabs [aria-current]:hover{background:var(--accent);color:var(--accent-ink)}
 .detail-tabs{margin:16px 0 0}
@@ -359,7 +362,7 @@ footer{margin-top:10px;border-top:1px solid var(--line);padding:14px 0 24px;disp
   .entry-list li{grid-template-columns:minmax(0,1fr) auto}
   .entry-actions{grid-column:1/-1;justify-content:end}
   .metrics>div{padding:8px}
-  .modes a{font-size:13px;padding:0 10px}
+  .modes a{font-size:15px;padding:0 10px}
   .form-grid{grid-template-columns:1fr}
   .brand small{display:none}
 }
