@@ -5,7 +5,7 @@ const { mkdir } = require('node:fs/promises');
 const { test } = require('node:test');
 const { chromium } = require('playwright');
 
-const baseURL = process.env.GAME_WALLET_URL || pathToFileURL(resolve(__dirname, '../index.html')).href;
+const baseURL = process.env.GAME_WALLET_URL || pathToFileURL(resolve(__dirname, '../겜계부.html')).href;
 const captures = process.env.GAME_WALLET_CAPTURES;
 
 test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로컬 상태를 복원한다', async () => {

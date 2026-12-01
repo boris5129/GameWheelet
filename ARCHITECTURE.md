@@ -4,7 +4,7 @@
 
 | 파일 | 역할 |
 | --- | --- |
-| index.html, styles.css | 공통 셸, 디자인 레이아웃, 반응형 규칙 |
+| 겜계부.html, styles.css | 공통 셸, 디자인 레이아웃, 반응형 규칙 |
 | app.mjs | 화면 전환과 검색·필터·입력 이벤트 |
 | data.mjs | 초기 게임 카탈로그와 공식 사이트 후보 |
 | domain.mjs, storage.mjs | 순지출·검증 및 버전 2 로컬 저장소 |
