@@ -1,6 +1,6 @@
 import { localDate, totals } from './domain.mjs';
 import { entryList, escape, gameName, money } from './records.mjs';
-import { dailyChecks, gameQuests } from './quests.mjs';
+import { dailyChecks, gameQuests, gameToday } from './quests.mjs';
 import { checkinDates } from './checkin.mjs';
 
 export function shiftMonth(month, offset) {
@@ -18,7 +18,7 @@ export function calendarDays(month) {
 }
 
 export function dailyQuestCalendar(game, month, entries) {
-  const today = localDate();
+  const today = gameToday(game);
   const current = today.slice(0, 7);
   const { blanks, days } = calendarDays(month);
   const completed = dailyChecks(game);

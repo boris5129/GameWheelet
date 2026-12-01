@@ -3,10 +3,10 @@ import { gameImagesCheckedDate, games } from './data.mjs';
 import { readRawState, readState, replaceState, resetState, updateState } from './storage.mjs';
 import { backupFileName, createBackup, parseBackup } from './backup.mjs';
 import { localDate, statuses, totals, validateEntry } from './domain.mjs';
-import { action, addPayment, checkinLink, checkinToggle, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, spending, summary } from './records.mjs';
-import { dailyChecks, deleteQuestCompletions, gameQuests, questCheckedDate, questCompletionsOn, setQuestCompletion, toggleDailyCheck, validPersonalQuest } from './quests.mjs';
+import { action, addPayment, checkinLink, checkinToggle, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, questProgressBar, resetNote, spending, summary } from './records.mjs';
+import { dailyChecks, deleteQuestCompletions, gameQuests, gameToday, questCheckedDate, questCompletionsOn, questProgress, setQuestDone, validPersonalQuest, validResetHour } from './quests.mjs';
 import { officialCheckout } from './store-products.mjs';
-import { checkinCheckedDate, checkinDates, checkinResetNote, gameCheckin, setCheckinUrl, toggleCheckin } from './checkin.mjs';
+import { checkinCheckedDate, checkinDates, checkinResetNote, checkinToday, gameCheckin, setCheckinUrl, toggleCheckin } from './checkin.mjs';
 
 const main = document.querySelector('#main');
 const search = document.querySelector('input[type=search]');
@@ -40,7 +40,6 @@ systemTheme.addEventListener('change', applyTheme);
 applyTheme();
 const filters = { gameId: '', month: '', type: '' };
 const questMonths = new Map();
-const questDrafts = new Map();
 const questMonth = gameId => questMonths.get(gameId) || localDate().slice(0, 7);
 let filter = 'all';
 let state;
@@ -131,17 +130,19 @@ function sources() {
 
 function homeQuests(userGames, now) {
   if (!userGames.length) return '';
-  const today = localDate(now);
   return `<section class="directory" aria-labelledby="home-quest-title">
     <div class="section-title"><h2 id="home-quest-title">내 게임 퀘스트</h2></div>
     <div class="record-grid">${userGames.map(game => {
-      const dailyDone = dailyChecks(game).has(today);
+      const dailyDone = dailyChecks(game).has(gameToday(game, now));
+      const checkedIn = checkinDates(game).has(checkinToday(game, now));
+      const progress = questProgress(game, now);
       const weekly = gameQuests(game, now).filter(quest => quest.cycle === 'weekly');
       const weeklyDone = weekly.filter(quest => game.questChecks?.[quest.id] === quest.period).length;
-      return `<a class="record-card home-quest-card" href="#my-game/${encodeURIComponent(game.id)}/quests">
-        <h3>${escape(gameName(game))}</h3>
+      return `<a class="record-card home-quest-card${progress.complete ? ' complete' : ''}" href="#my-game/${encodeURIComponent(game.id)}/quests">
+        <h3>${escape(gameName(game))}${progress.complete ? ' <span class="done-badge">✓ 모두 완료</span>' : ''}</h3>
+        ${progress.total ? `<div class="quest-progress-track mini" aria-hidden="true"><span style="width:${Math.round(progress.done / progress.total * 100)}%"></span></div>` : ''}
         <dl><div><dt>오늘 일퀘</dt><dd class="${dailyDone ? 'accent' : ''}">${dailyDone ? '완료' : '미완료'}</dd></div>
-        ${gameCheckin(game) ? `<div><dt>웹 출석</dt><dd class="${checkinDates(game).has(today) ? 'accent' : ''}">${checkinDates(game).has(today) ? '완료' : '미완료'}</dd></div>` : ''}
+        ${gameCheckin(game) ? `<div><dt>웹 출석</dt><dd class="${checkedIn ? 'accent' : ''}">${checkedIn ? '완료' : '미완료'}</dd></div>` : ''}
         <div><dt>이번 주 주간퀘</dt><dd class="${weekly.length && weeklyDone === weekly.length ? 'accent' : ''}">${weekly.length ? `${weeklyDone}/${weekly.length} 완료` : '대상 없음'}</dd></div></dl>
       </a>`;
     }).join('')}</div></section>`;
@@ -179,7 +180,7 @@ function detail(id, personal, tab) {
     <span class="eyebrow">${escape(record?.status || '게임 정보')}</span><h1>${escape(name)}</h1>
     ${catalog ? `<p>${catalog.studio} · ${catalog.genre} · ${catalog.platform}</p>
     <a class="button" href="${catalog.source}" target="_blank" rel="noopener noreferrer">공식 사이트 ↗</a>` : ''}
-    ${checkin ? checkinLink(checkin) : ''}${checkin && record ? checkinToggle(record, localDate()) : ''}
+    ${checkin ? checkinLink(checkin) : ''}${checkin && record ? checkinToggle(record, checkinToday(record)) : ''}
     ${record ? `<button class="button secondary" data-action="edit-game" data-id="${escape(record.id)}">게임 설정</button>`
       : `<button class="button secondary" data-action="game" data-id="${catalog.id}">내 게임에 추가</button>`}
     </div></section>
@@ -192,10 +193,11 @@ function detail(id, personal, tab) {
       <a class="button secondary" href="${path}/spending" ${activityTab === 'spending' ? 'aria-current="true"' : ''}>과금 내역</a>
     </div>` : ''}
     ${record && (!personal || activityTab === 'quests') ? `<section class="directory"><div class="page-heading"><h2>퀘스트 체크</h2>${action('quest', '개인 항목 추가', record.id)}</div>
-    <p class="quest-period muted">기기 날짜 기준 · 공식 항목 확인일 ${questCheckedDate}</p>
-    ${questControls(record, true, questDrafts.get(record.id))}
-    <div class="quest-confirm"><button class="button" data-confirm-quests data-id="${escape(record.id)}">완료 확인</button>
-    <p class="form-error" data-quest-error role="alert" hidden></p></div></section>` : ''}
+    <p class="quest-period muted">${resetNote(record)} · 공식 항목 확인일 ${questCheckedDate}</p>
+    <p class="quest-period muted">누르면 바로 저장됩니다. 잘못 눌렀으면 한 번 더 누르면 취소돼요.</p>
+    ${questProgressBar(record)}
+    ${questControls(record, true)}
+    <p class="quest-status" data-quest-status role="status" aria-live="polite"></p></section>` : ''}
     ${personal && activityTab === 'quest-calendar' ? dailyQuestCalendar(record, questMonth(record.id), entries) : ''}
     ${record && (!personal || activityTab === 'spending') ? `<section class="directory"><div class="page-heading"><h2>내 과금 내역</h2>${personal ? '' : addPayment(record.id)}</div>
     ${summary(entries)}${entryList(state, entries)}</section>` : ''}`;
@@ -289,6 +291,11 @@ function saveGame(data, next, id, timestamp) {
   const game = { id, catalogId, name, status: data.status, createdAt: existing?.createdAt || timestamp, updatedAt: timestamp };
   setCheckinUrl(game, data.checkinUrl);
   if (existing && !game.checkinUrl) delete existing.checkinUrl;
+  if (data.resetHour !== undefined && data.resetHour !== '') {
+    const hour = Number(data.resetHour);
+    if (!validResetHour(hour)) throw new Error('일퀘 초기화 시각을 확인하세요.');
+    game.resetHour = hour;
+  } else if (existing) delete existing.resetHour;
   if (existing) Object.assign(existing, game);
   else next.userGames.push(game);
 }
@@ -349,7 +356,6 @@ dialog.addEventListener('submit', event => {
     const opener = document.activeElement;
     dialog.close();
     if (mode === 'delete-game') {
-      questDrafts.delete(id);
       questMonths.delete(id);
       if (filters.gameId === id) filters.gameId = '';
       if (calendarView.gameId === id) calendarView.gameId = '';
@@ -395,41 +401,52 @@ dialog.addEventListener('click', event => {
   if (command) openForm('delete-game', command.dataset.id);
 });
 
-function confirmQuests(gameId) {
-  const draft = questDrafts.get(gameId);
-  if (draft?.size) {
+// Saves one quest check right away and plays a short check animation on the re-rendered button.
+function toggleQuest(gameId, questId, checked) {
+  const before = state.userGames.find(item => item.id === gameId);
+  const wasComplete = before ? questProgress(before).complete : false;
+  let quest;
+  try {
     state = updateState(next => {
       const game = next.userGames.find(item => item.id === gameId);
-      if (!game) throw new Error('등록된 게임을 찾을 수 없습니다.');
-      for (const quest of gameQuests(game)) {
-        const pending = draft.get(quest.id);
-        if (pending?.period !== quest.period) continue;
-        if (quest.cycle === 'daily') {
-          if (dailyChecks(game).has(quest.period) !== pending.checked) toggleDailyCheck(game, quest.period);
-        } else {
-          setQuestCompletion(game, quest, pending.checked, localDate());
-        }
-      }
+      if (game) quest = setQuestDone(game, questId, checked);
     });
-    questDrafts.delete(gameId);
     warning.hidden = true;
+  } catch {
+    warning.textContent = '퀘스트 체크를 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
+    warning.hidden = false;
+    return;
   }
-  questMonths.delete(gameId);
-  location.hash = `#my-game/${encodeURIComponent(gameId)}/quest-calendar`;
+  if (!quest) return;
+  const scroll = window.scrollY;
+  render();
+  window.scrollTo(0, scroll);
+  const button = main.querySelector(`[data-quest="${CSS.escape(questId)}"][data-id="${CSS.escape(gameId)}"]`);
+  button?.focus({ preventScroll: true });
+  const game = state.userGames.find(item => item.id === gameId);
+  const progress = game && questProgress(game);
+  const status = main.querySelector('[data-quest-status]');
+  if (!checked) {
+    if (status) status.textContent = `${quest.name} 완료를 취소했어요.`;
+    return;
+  }
+  button?.classList.add('just-checked');
+  button?.closest('.quest-group')?.classList.add('just-checked');
+  const bar = main.querySelector('[data-quest-progress]');
+  bar?.classList.add('just-checked');
+  if (progress?.complete && !wasComplete) {
+    bar?.classList.add('celebrate');
+    if (status) status.textContent = `${quest.name} 완료! 지금 할 수 있는 퀘스트를 모두 끝냈어요.`;
+  } else if (status) {
+    status.textContent = `${quest.name} 완료! (${progress.done}/${progress.total})`;
+  }
 }
 
 main.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.quest) {
-    const game = state.userGames.find(item => item.id === button.dataset.id);
-    const quest = game && gameQuests(game).find(item => item.id === button.dataset.quest);
-    if (!quest) return;
-    const draft = questDrafts.get(game.id) || new Map();
-    const checked = button.getAttribute('aria-pressed') !== 'true';
-    draft.set(quest.id, { period: quest.period, checked });
-    questDrafts.set(game.id, draft);
-    button.setAttribute('aria-pressed', String(checked));
+    toggleQuest(button.dataset.id, button.dataset.quest, button.getAttribute('aria-pressed') !== 'true');
     return;
   }
   if (button.hasAttribute('data-checkin')) {
@@ -437,7 +454,7 @@ main.addEventListener('click', event => {
     try {
       state = updateState(next => {
         const game = next.userGames.find(item => item.id === id);
-        if (game) toggleCheckin(game, localDate());
+        if (game) toggleCheckin(game, checkinToday(game));
       });
       warning.hidden = true;
       render();
@@ -445,16 +462,6 @@ main.addEventListener('click', event => {
     } catch {
       warning.textContent = '출석 표시를 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
       warning.hidden = false;
-    }
-    return;
-  }
-  if (button.hasAttribute('data-confirm-quests')) {
-    try {
-      confirmQuests(button.dataset.id);
-    } catch {
-      const error = main.querySelector('[data-quest-error]');
-      error.textContent = '퀘스트 체크를 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
-      error.hidden = false;
     }
     return;
   }

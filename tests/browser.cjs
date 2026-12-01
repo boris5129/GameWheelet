@@ -71,9 +71,14 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     const daily = page.locator('[data-quest=daily]');
     const todayQuest = page.locator('[data-quest-date][aria-current=date]');
     await daily.click();
+    assert.equal(await daily.getAttribute('aria-pressed'), 'true');
+    assert.equal(new URL(page.url()).hash.endsWith('/quest-calendar'), false);
+    await page.locator('[data-quest-status]').getByText(/기본 일퀘 보상 완료!/).waitFor();
     await page.locator('[data-quest=hsr-points]').click();
-    assert.equal(await todayQuest.count(), 0);
-    await page.getByRole('button', { name: '완료 확인' }).click();
+    assert.match(await page.locator('[data-quest-progress]').innerText(), /2 \/ \d+ 완료/);
+    await page.reload();
+    assert.equal(await page.locator('[data-quest=hsr-points]').getAttribute('aria-pressed'), 'true');
+    await page.getByRole('link', { name: '일퀘 달력', exact: true }).click();
     await page.getByRole('heading', { name: '일퀘 완료 달력' }).waitFor();
     assert.match(await todayQuest.innerText(), /일퀘 완료/);
     assert.match(await todayQuest.innerText(), /웹 출석 완료/);
@@ -277,8 +282,7 @@ test('기록이 없는 게임만 확인 후 삭제하고 기록이 있으면 플
     await save();
     await page.getByRole('link', { name: /기록 있는 게임/ }).click();
     await page.locator('[data-quest=daily]').click();
-    await page.getByRole('button', { name: '완료 확인' }).click();
-    await page.getByRole('heading', { name: '일퀘 완료 달력' }).waitFor();
+    await page.locator('[data-quest=daily][aria-pressed=true]').waitFor();
 
     await openDelete('기록 있는 게임');
     const notice = await dialog.innerText();

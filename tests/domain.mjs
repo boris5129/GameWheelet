@@ -37,25 +37,25 @@ test('신규 PC 게임은 공식 결제 단위를 유지하고 확인된 카카�
   assert.equal(storeProducts('fco')[0].price, null);
   assert.equal(storeProducts('fco')[0].reward, '1,040 FC');
   const weekly = (game, date) => gameQuests({ catalogId: game }, date).find(quest => quest.weekday)?.period;
-  assert.equal(weekly('maple', new Date(2026, 11, 2)), '2026-11-26');
-  assert.equal(weekly('maple', new Date(2026, 11, 3)), '2026-12-03');
-  assert.equal(weekly('pubg', new Date(2026, 11, 2)), '2026-12-02');
+  assert.equal(weekly('maple', new Date(2026, 11, 2, 12)), '2026-11-26');
+  assert.equal(weekly('maple', new Date(2026, 11, 3, 12)), '2026-12-03');
+  assert.equal(weekly('pubg', new Date(2026, 11, 2, 12)), '2026-12-02');
 });
 
 test('퀘스트 주기는 요일·월간 지정일·격주 기준일 및 공식 회차 경계를 구분한다', () => {
   const period = (catalogId, id, date) => gameQuests({ catalogId }, date).find(quest => quest.id === id)?.period;
-  assert.equal(period('hsr', 'hsr-points', new Date(2026, 10, 29)), '2026-11-23');
-  assert.equal(period('hsr', 'hsr-points', new Date(2026, 10, 30)), '2026-11-30');
-  assert.equal(period('genshin', 'genshin-abyss', new Date(2026, 0, 15)), '2025-12-16');
-  assert.equal(period('genshin', 'genshin-abyss', new Date(2026, 0, 16)), '2026-01-16');
-  assert.equal(period('zzz', 'zzz-assault', new Date(2025, 0, 23)), '2025-01-10');
-  assert.equal(period('zzz', 'zzz-assault', new Date(2025, 0, 24)), '2025-01-24');
-  assert.equal(period('hsr', 'hsr-shadow', new Date(2026, 11, 28)), undefined);
-  assert.equal(period('hsr', 'hsr-chaos', new Date(2026, 10, 30)), '2026-11-02');
-  assert.equal(period('hsr', 'hsr-chaos', new Date(2026, 11, 14)), '2026-12-14');
-  assert.equal(period('hsr', 'hsr-honor', new Date(2026, 11, 21)), undefined);
+  assert.equal(period('hsr', 'hsr-points', new Date(2026, 10, 29, 12)), '2026-11-23');
+  assert.equal(period('hsr', 'hsr-points', new Date(2026, 10, 30, 12)), '2026-11-30');
+  assert.equal(period('genshin', 'genshin-abyss', new Date(2026, 0, 15, 12)), '2025-12-16');
+  assert.equal(period('genshin', 'genshin-abyss', new Date(2026, 0, 16, 12)), '2026-01-16');
+  assert.equal(period('zzz', 'zzz-assault', new Date(2025, 0, 23, 12)), '2025-01-10');
+  assert.equal(period('zzz', 'zzz-assault', new Date(2025, 0, 24, 12)), '2025-01-24');
+  assert.equal(period('hsr', 'hsr-shadow', new Date(2026, 11, 28, 12)), undefined);
+  assert.equal(period('hsr', 'hsr-chaos', new Date(2026, 10, 30, 12)), '2026-11-02');
+  assert.equal(period('hsr', 'hsr-chaos', new Date(2026, 11, 14, 12)), '2026-12-14');
+  assert.equal(period('hsr', 'hsr-honor', new Date(2026, 11, 21, 12)), undefined);
   const game = { catalogId: 'nte', personalQuests: [{ id: 'personal-1', name: '격주 도전', cycle: 'biweekly', start: '2026-11-20' }] };
-  assert.equal(gameQuests(game, new Date(2026, 11, 4)).find(quest => quest.id === 'personal-1')?.period, '2026-12-04');
+  assert.equal(gameQuests(game, new Date(2026, 11, 4, 12)).find(quest => quest.id === 'personal-1')?.period, '2026-12-04');
 });
 
 test('일퀘 달력은 기존 일퀘 표시와 날짜별 완료를 함께 보존한다', () => {

@@ -48,3 +48,12 @@ export function setCheckinUrl(game, value) {
   if (!validCheckinUrl(url)) throw new Error('출석체크 주소는 https:// 로 시작하는 웹 주소로 입력하세요.');
   game.checkinUrl = url;
 }
+
+// HoYoLAB check-in resets at 00:00 UTC+8 (01:00 KST). A user-entered page uses the device date.
+export function checkinToday(game, now = new Date()) {
+  const checkin = gameCheckin(game);
+  if (!checkin?.official) {
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(value => String(value).padStart(2, '0')).join('-');
+  }
+  return new Date(now.getTime() + 8 * 3600000).toISOString().slice(0, 10);
+}

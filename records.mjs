@@ -1,8 +1,8 @@
 import { games } from './data.mjs';
 import { localDate, platforms, statuses, totals, types } from './domain.mjs';
 import { storeProducts } from './store-products.mjs';
-import { cycleLabels, dailyChecks, gameQuests, questCheckedDate } from './quests.mjs';
-import { checkinDates, gameCheckin } from './checkin.mjs';
+import { catalogResets, cycleLabels, dailyChecks, gameQuests, gameReset, gameToday, isQuestDone, msUntilReset, questCheckedDate, questProgress, resetCheckedDate } from './quests.mjs';
+import { checkinDates, checkinToday, gameCheckin } from './checkin.mjs';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 export const won = new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' });
@@ -19,17 +19,36 @@ export const checkinToggle = (game, date) => {
   return `<button type="button" class="button secondary checkin-toggle" data-checkin data-id="${escape(game.id)}" aria-pressed="${done}">오늘 출석 ${done ? '완료' : '표시'}</button>`;
 };
 
-export function questControls(game, editable = false, draft) {
-  const quests = gameQuests(game);
+export function questProgressBar(game, now = new Date()) {
+  const { done, total, complete } = questProgress(game, now);
+  if (!total) return '';
+  const percent = Math.round(done / total * 100);
+  return `<div class="quest-progress${complete ? ' complete' : ''}" data-quest-progress>
+    <div class="quest-progress-text"><strong>${complete ? '모두 완료!' : '지금 할 수 있는 퀘스트'}</strong><span>${done} / ${total} 완료</span></div>
+    <div class="quest-progress-track" role="progressbar" aria-label="${escape(gameName(game))} 퀘스트 진행률" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><span style="width:${percent}%"></span></div>
+  </div>`;
+}
+
+export function resetNote(game, now = new Date()) {
+  const reset = gameReset(game);
+  const left = msUntilReset(game, now);
+  const hours = Math.floor(left / 3600000);
+  const minutes = Math.floor(left % 3600000 / 60000);
+  const remaining = `다음 초기화까지 ${hours ? hours + '시간 ' : ''}${minutes}분`;
+  if (!reset) return `일일 초기화: 기기 날짜 자정 · ${remaining}`;
+  return `일일 초기화: ${escape(reset.label)} · ${remaining}${reset.source ? ` · <a class="image-source" href="${escape(reset.source)}" target="_blank" rel="noopener noreferrer">출처</a> 확인일 ${resetCheckedDate}` : ''}`;
+}
+
+export function questControls(game, editable = false, now = new Date()) {
+  const quests = gameQuests(game, now);
   return `<div class="quest-checks" role="group" aria-label="${escape(gameName(game))} 퀘스트 완료">
     ${Object.entries(cycleLabels).map(([cycle, label]) => {
       const matching = quests.filter(quest => quest.cycle === cycle);
       if (!matching.length) return '';
-      return `<div class="quest-group"><strong>${label}</strong>
+      const done = matching.filter(quest => isQuestDone(game, quest)).length;
+      return `<div class="quest-group${done === matching.length ? ' complete' : ''}"><strong>${label}<span class="quest-group-count">${done}/${matching.length}</span></strong>
         ${matching.map(quest => {
-          const pending = draft?.get(quest.id);
-          const checked = pending?.period === quest.period ? pending.checked
-            : quest.cycle === 'daily' ? dailyChecks(game).has(quest.period) : game.questChecks?.[quest.id] === quest.period;
+          const checked = isQuestDone(game, quest);
           return `<div class="quest-row"><button type="button" class="button secondary" data-quest="${escape(quest.id)}" data-id="${escape(game.id)}"
           aria-pressed="${checked}">${escape(quest.name)}${quest.cycle === 'monthly' ? ` · ${quest.day}일` : ''}</button>
           ${quest.source ? `<a class="image-source" href="${quest.source}" target="_blank" rel="noopener noreferrer" aria-label="${escape(quest.name)} 공식 출처, ${questCheckedDate} 확인">출처</a>` : ''}
@@ -50,7 +69,7 @@ export function personalQuestForm(game) {
 export function library(state) {
   return `<div class="page-heading"><h1>내 게임</h1>${action('game', '게임 추가')}</div>
     ${state.userGames.length ? `<div class="record-grid">${state.userGames.map(game => `<article class="record-card library-card">
-      <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(localDate()) ? '완료' : '미완료'}${gameCheckin(game) ? ` · 웹 출석 ${checkinDates(game).has(localDate()) ? '완료' : '미완료'}` : ''}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
+      <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(gameToday(game)) ? '완료' : '미완료'}${gameCheckin(game) ? ` · 웹 출석 ${checkinDates(game).has(checkinToday(game)) ? '완료' : '미완료'}` : ''}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
       <div class="game-entry-shortcut">${gameCheckin(game) ? checkinLink(gameCheckin(game), true) : ''}${addPayment(game.id)}</div></article>`).join('')}</div>`
     : '<p class="empty">등록한 게임이 없습니다. 게임 추가에서 목록 선택 또는 직접 등록을 할 수 있습니다.</p>'}`;
 }
@@ -93,8 +112,16 @@ export function gameForm(state, catalogId = '', record) {
     <label>플레이 상태<select name="status">${options(statuses, record?.status || statuses[0])}</select></label>
     <label>웹 출석체크 주소 (선택)<input name="checkinUrl" type="url" inputmode="url" maxlength="500" placeholder="https://" value="${escape(record?.checkinUrl)}"></label>
     <p class="muted field-hint">원신·스타레일·젠레스는 비워 두면 HoYoLAB 공식 출석체크로 연결됩니다. 다른 게임은 출석 이벤트 페이지 주소를 직접 넣으세요.</p>
+    ${resetField(record, catalogId)}
     ${record ? `<div class="danger-zone"><p class="muted">과금·퀘스트 기록이 없는 게임만 삭제할 수 있습니다. 그만둔 게임은 플레이 종료로 바꾸면 기록이 유지됩니다.</p>
       <button type="button" class="button secondary danger" data-action="delete-game" data-id="${escape(record.id)}">게임 삭제</button></div>` : ''}`, record?.id);
+}
+
+function resetField(record, catalogId) {
+  const builtIn = catalogResets[record?.catalogId || catalogId || ''];
+  const current = Number.isInteger(record?.resetHour) ? String(record.resetHour) : '';
+  const hours = Array.from({ length: 24 }, (_, hour) => option(String(hour), String(hour).padStart(2, '0') + ':00 (한국 시간)', current)).join('');
+  return `<label>일퀘 초기화 시각<select name="resetHour">${option('', builtIn ? '기본값 · ' + builtIn.label : record ? '기본값 · 기기 날짜 자정' : '기본값 · 게임별 공식 시각 (직접 등록은 자정)', current)}${hours}</select></label>`;
 }
 
 export function gameRecords(state, game) {
