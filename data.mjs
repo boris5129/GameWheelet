@@ -18,24 +18,22 @@ export const games = [
   {
     id: 'ww', name: '명조:워더링 웨이브', studio: 'KURO GAMES', genre: '오픈월드 RPG', platform: 'PC · 모바일 · PS5',
     art: 'cyan', initial: 'W', source: 'https://wutheringwaves.kurogames.com/kr/main',
-    imageSource: 'https://www.playstation.com/ko-kr/games/wuthering-waves/',
-    image: 'https://image.api.playstation.com/vulcan/ap/rnd/202611/0309/17459371a51d23c820ed5b15ce0b3431cb26116901c1e807.png',
+    image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3513350/cd121d2c81c168deb3e84d0b83bb86665e225ff1/header_koreana.jpg?t=1794439536', imageSource: 'https://store.steampowered.com/app/3513350/',
   },
   {
     id: 'zzz', name: '젠레스 존 제로', studio: 'HoYoverse', genre: '액션 RPG', platform: 'PC · 모바일 · 콘솔',
     art: 'violet', initial: 'Z', source: 'https://zenless.hoyoverse.com/ko-kr/main',
-    imageSource: 'https://www.playstation.com/ko-kr/games/zenless-zone-zero/',
-    image: 'https://image.api.playstation.com/vulcan/ap/rnd/202610/1406/ea74e366d49d3df9ae6eeb2b38c824fafbe1ba03d4753779.png',
+    image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4162040/7fbfc23ba3a4d9600cc9ad13a62e1e1c4d46e879/header_alt_assets_3.jpg?t=1796162924', imageSource: 'https://store.steampowered.com/app/4162040/',
   },
   {
     id: 'maple', name: '메이플스토리', studio: '넥슨', genre: 'MMORPG', platform: 'PC',
     art: 'amber', initial: 'M', source: 'https://maplestory.nexon.com/Home/Main', aliases: ['메이플', 'MapleStory'],
-    image: 'https://lwi.nexon.com/maplestory/common/meta.png',
+    image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/216150/header.jpg', imageSource: 'https://store.steampowered.com/app/216150/',
   },
   {
     id: 'valorant', name: '발로란트', studio: '라이엇 게임즈', genre: '전술 FPS', platform: 'PC',
     art: 'violet', initial: 'V', source: 'https://playvalorant.com/ko-kr/', aliases: ['VALORANT'],
-    image: 'https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/cbf4460132cdfeb2a97fad5f9dd25ba0bc058f76-128x128.png',
+    image: 'https://cmsassets.rgpub.io/sanity/images/dsfx7636/news_live/9167b57d3c081d04e75abe28387d87a27bb83953-3440x1020.jpg?w=1600', imageSource: 'https://playvalorant.com/ko-kr/',
   },
   {
     id: 'pubg', name: 'PUBG: 배틀그라운드', studio: '크래프톤', genre: '배틀로얄', platform: 'PC',
@@ -50,17 +48,17 @@ export const games = [
   {
     id: 'dnf', name: '던전앤파이터', studio: '넥슨', genre: '액션 RPG', platform: 'PC',
     art: 'amber', initial: 'D', source: 'https://df.nexon.com/', aliases: ['던파', 'DNF', '던전 앤 파이터'],
-    image: '',
+    image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/495910/header.jpg', imageSource: 'https://store.steampowered.com/app/495910/',
   },
   {
     id: 'mabinogi', name: '마비노기', studio: '넥슨', genre: 'MMORPG', platform: 'PC',
     art: 'cyan', initial: 'M', source: 'https://mabinogi.nexon.com/', aliases: ['마비', 'Mabinogi'],
-    image: 'https://ssl.nexon.com/s2/game/mabinogi/mabiweb/homepage/images/common/meta.jpg',
+    image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/212200/header.jpg', imageSource: 'https://store.steampowered.com/app/212200/',
   },
   {
     id: 'mabimo', name: '마비노기 모바일', studio: '넥슨', genre: 'MMORPG', platform: '모바일 · PC',
     art: 'cyan', initial: 'M', source: 'https://apps.apple.com/kr/app/id1441742921', aliases: ['마비모', '마비노기M'],
-    image: '',
+    image: 'https://lwi.nexon.com/m_mabinogim/global/en/main/meta.jpg', imageSource: 'https://mabinogimobile.nexon.com/',
   },
   {
     id: 'bluearchive', name: '블루 아카이브', studio: '넥슨', genre: '수집형 RPG', platform: '모바일 · PC',
@@ -95,12 +93,12 @@ export const games = [
   {
     id: 'sena', name: '세븐나이츠 리버스', studio: '넷마블', genre: '수집형 RPG', platform: '모바일 · PC',
     art: 'amber', initial: 'S', source: 'https://apps.apple.com/kr/app/id6479595079', aliases: ['세나', '세나 리버스', '세븐나이츠'],
-    image: '',
+    image: 'https://sgimage.netmarble.com/images/netmarble/tskgb/20250916/6get1758008972351.jpg', imageSource: 'https://sena.netmarble.com/ko',
   },
   {
     id: 'nikke', name: '승리의 여신: 니케', studio: 'SHIFT UP · Level Infinite', genre: '슈팅 RPG', platform: '모바일 · PC',
     art: 'violet', initial: 'N', source: 'https://apps.apple.com/kr/app/id1585915174', aliases: ['니케', 'NIKKE', '승리의여신'],
-    image: '',
+    image: 'https://nikke-kr.com/pc/ossweb-img/og_image.jpg', imageSource: 'https://nikke-kr.com/', imagePosition: 'center top',
   },
   {
     id: 'silver-palace', name: '실버 팰리스', studio: 'Elementa', genre: '오픈월드 액션 RPG · 출시 예정 (2026-12-14)', platform: 'PC · 모바일 · PS5',

@@ -110,3 +110,7 @@
 ## HTML 직접 실행 변경
 
 클래식 스크립트 번들을 포함한 HTML로 Chromium HTTP 회귀 테스트와 단위 테스트를 실행했습니다. 4개 모두 통과했습니다. 동일한 브라우저 테스트를 로컬 파일 주소로 시도했지만 관리형 Chromium 정책의 `ERR_BLOCKED_BY_ADMINISTRATOR`로 탐색이 차단됐습니다. Windows의 로컬 HTML과 배치 파일 실행은 검증하지 못했습니다.
+
+## 2026-12-02 게임 이미지 점검
+- `node --test tests/domain.mjs tests/planner.mjs tests/browser.cjs`: 26개 통과.
+- Chromium PC(1440)·모바일(390)에서 게임 정보 목록, 홈 내 게임 카드, 게임 상세·내 게임 상세 배너를 열어 21개 이미지가 모두 불러와지고(naturalWidth > 0) 깨진 이미지가 없음을 확인했습니다.
