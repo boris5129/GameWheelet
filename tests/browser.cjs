@@ -157,7 +157,7 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     await menu.getByRole('link', { name: '내 게임' }).click();
     await page.locator('main').getByRole('link', { name: /붕괴: 스타레일/ }).click();
     assert.equal(await page.getByRole('link', { name: '상품 비교' }).count(), 0);
-    await page.emulateMedia({ colorScheme: 'light' });
+    await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
     await page.getByRole('button', { name: '다크 모드로 전환' }).click();
     await page.reload();
