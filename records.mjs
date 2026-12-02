@@ -84,7 +84,7 @@ export function entryList(state, entries, editable = true) {
   return `<ul class="entry-list">${[...entries].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).map(entry => {
     const name = gameName(state.userGames.find(game => game.id === entry.gameId) || {});
     const refund = entry.kind === 'refund';
-    return `<li><div><strong>${escape(entry.name)}</strong><small>${escape(name)} · ${escape(entry.date)} · ${escape(entry.type)} · ${escape(entry.platform)}${refund ? ' · 환불' : ''}</small>${entry.eventName ? `<small class="record-memo">이벤트 · ${escape(entry.eventName)}</small>` : ''}${entry.reward ? `<small class="record-memo">획득 재화 · ${escape(entry.reward)}</small>` : ''}${entry.memo ? `<small class="record-memo">${escape(entry.memo)}</small>` : ''}</div>
+    return `<li><div>${name ? `<strong class="entry-game">${escape(name)}</strong><span class="entry-product">${escape(entry.name)}</span>` : `<strong>${escape(entry.name)}</strong>`}<small>${escape(entry.date)} · ${escape(entry.type)} · ${escape(entry.platform)}${refund ? ' · 환불' : ''}</small>${entry.eventName ? `<small class="record-memo">이벤트 · ${escape(entry.eventName)}</small>` : ''}${entry.reward ? `<small class="record-memo">획득 재화 · ${escape(entry.reward)}</small>` : ''}${entry.memo ? `<small class="record-memo">${escape(entry.memo)}</small>` : ''}</div>
       <span class="${refund ? 'refund' : ''}">${money(refund ? -entry.amount : entry.amount)}</span>
       ${editable ? `<div class="entry-actions">${action('edit-entry', '수정', entry.id)}${action('delete-entry', '삭제', entry.id)}</div>` : ''}</li>`;
   }).join('')}</ul>`;

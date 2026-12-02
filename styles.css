@@ -155,6 +155,13 @@ meter{width:100%;height:10px;accent-color:var(--accent);margin-bottom:12px}
 .source-panel .section-title+a{border-top:0}
 .source-panel a:nth-of-type(even){background:var(--stripe)}
 .source-panel a:hover{color:var(--accent);background:var(--panel-2)}
+.source-more summary{cursor:pointer;padding:8px 12px;border-top:1px solid var(--line);font-size:13px;font-weight:700;color:var(--accent);list-style:none}
+.source-more summary::-webkit-details-marker{display:none}
+.source-more summary::after{content:" ▾"}
+.source-more[open] summary::after{content:" ▴"}
+.source-more summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.home-games-actions{display:flex;justify-content:center;margin-top:12px}
+.home-games .section-title a{color:var(--accent)}
 .source-panel a span:last-child{margin-left:auto;color:var(--sub)}
 .portal-heading{padding:6px 0 10px}
 .portal-heading h1{font-size:30px}
@@ -519,3 +526,5 @@ footer{margin-top:10px;border-top:1px solid var(--line);padding:14px 0 24px;disp
   .month-value{font-size:10px}
   .game-chart li{grid-template-columns:minmax(60px,100px) minmax(0,1fr) auto;gap:6px}
 }
+
+.entry-list .entry-product{display:block;font-size:13px;margin-top:2px}

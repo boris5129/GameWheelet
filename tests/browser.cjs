@@ -23,8 +23,14 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
       await image.decode();
       return image.naturalWidth > 0;
     }));
-    assert.equal(await page.locator('.cards .game').count(), 21);
     assert.match(await page.locator('.wallet').innerText(), /₩0/);
+    assert.equal(await page.locator('.home-games .game').count(), 0);
+    assert.equal(await page.locator('.source-panel > a').count(), 4);
+    await page.getByText(/더보기 \(\d+개\)/).click();
+    assert.equal(await page.locator('.source-panel a:visible').count(), 21);
+    await page.getByRole('link', { name: /게임 둘러보기/ }).click();
+    await page.getByRole('heading', { name: '게임 정보' }).waitFor();
+    assert.equal(await page.locator('.directory .game').count(), 21);
     const menu = page.getByRole('navigation');
     const dialog = page.getByRole('dialog');
     const save = () => dialog.getByRole('button', { name: '저장' }).click();
@@ -36,10 +42,12 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
       await dialog.getByLabel('거래 구분').selectOption(kind);
       await save();
     };
+    await page.getByRole('link', { name: '홈', exact: true }).click();
     await page.getByRole('searchbox').fill('넥슨');
-    assert.equal(await page.locator('.cards .game').count(), 0);
+    await page.getByRole('heading', { name: '게임 정보' }).waitFor();
+    assert.equal(await page.locator('.directory .game').count(), 0);
     await page.getByRole('searchbox').fill('던파');
-    assert.equal(await page.locator('.cards .game').count(), 1);
+    assert.equal(await page.locator('.directory .game').count(), 1);
     await page.getByRole('searchbox').fill('스타레일');
     assert.equal(await page.locator('.game').count(), 1);
     await page.getByRole('link', { name: /붕괴: 스타레일.*턴제/ }).click();
@@ -126,6 +134,8 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
     await page.getByRole('searchbox').clear();
     await menu.getByRole('link', { name: '홈', exact: true }).click();
     await money('₩18,000', '.wallet .amount');
+    assert.equal(await page.locator('.home-games .game').count(), 2);
+    assert.ok(await page.locator('.entry-list .entry-game').count() >= 1);
     if (captures) {
       await mkdir(captures, { recursive: true });
       await page.screenshot({ path: captures + '/home.png', fullPage: true });
