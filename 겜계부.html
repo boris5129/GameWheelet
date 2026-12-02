@@ -219,7 +219,7 @@ tbody tr:last-child td{border:0}
 .record-card span{display:block;margin-top:10px;color:var(--price);font-size:13px;font-weight:700}
 .library-card{display:flex;flex-direction:column;justify-content:space-between;padding:0}
 .library-card a{display:block;padding:12px 12px 0}
-.library-card .game-entry-shortcut{margin:10px 0 0;padding:8px 12px;border-top:1px solid var(--line);background:var(--stripe);justify-content:flex-end}
+.library-card .game-entry-shortcut{margin:10px 0 0;padding:8px 12px;border-top:1px solid var(--line);background:var(--stripe);justify-content:space-between}
 .home-quest-card h3{margin:0;font-size:14px;color:var(--strong);overflow-wrap:anywhere}
 .home-quest-card dl{display:grid;gap:4px;margin:8px 0 0;font-size:12px}
 .home-quest-card dl div{display:flex;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px dotted var(--line)}
@@ -1299,7 +1299,7 @@ function library(state) {
   return `<div class="page-heading"><h1>내 게임</h1>${action('game', '게임 추가')}</div>
     ${state.userGames.length ? `<div class="record-grid">${state.userGames.map(game => `<article class="record-card library-card">
       <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(gameToday(game)) ? '완료' : '미완료'}${gameCheckin(game) ? ` · 웹 출석 ${checkinDates(game).has(checkinToday(game)) ? '완료' : '미완료'}` : ''}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
-      <div class="game-entry-shortcut">${gameCheckin(game) ? checkinLink(gameCheckin(game), true) : ''}${addPayment(game.id)}</div></article>`).join('')}</div>`
+      <div class="game-entry-shortcut">${addPayment(game.id)}${gameCheckin(game) ? checkinLink(gameCheckin(game), true) : ''}</div></article>`).join('')}</div>`
     : '<p class="empty">등록한 게임이 없습니다. 게임 추가에서 목록 선택 또는 직접 등록을 할 수 있습니다.</p>'}`;
 }
 
