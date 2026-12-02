@@ -23,7 +23,7 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
       await image.decode();
       return image.naturalWidth > 0;
     }));
-    assert.equal(await page.locator('.cards .game').count(), 20);
+    assert.equal(await page.locator('.cards .game').count(), 21);
     assert.match(await page.locator('.wallet').innerText(), /₩0/);
     const menu = page.getByRole('navigation');
     const dialog = page.getByRole('dialog');

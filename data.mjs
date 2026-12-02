@@ -102,6 +102,11 @@ export const games = [
     art: 'violet', initial: 'N', source: 'https://apps.apple.com/kr/app/id1585915174', aliases: ['니케', 'NIKKE', '승리의여신'],
     image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/e1/43/d9/e143d979-fc70-1319-9c21-d2762d9031c0/Placeholder.mill/1200x630wa.jpg',
   },
+  {
+    id: 'silver-palace', name: '실버 팰리스', studio: 'Elementa', genre: '오픈월드 액션 RPG · 출시 예정 (2026-12-14)', platform: 'PC · 모바일 · PS5',
+    art: 'violet', initial: 'S', source: 'https://silverpalace.elementagames.com/en-us/', aliases: ['실버팰리스', '실버팰릭스', 'Silver Palace'],
+    image: 'https://s.elementagames.com/uploads/file/20260624/3ae4043903b25b0ac443b70209ce4c06.jpg',
+  },
 ];
 
 export const gameImagesCheckedDate = '2026-12-02';

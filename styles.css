@@ -188,7 +188,7 @@ tbody tr:last-child td{border:0}
 .record-card span{display:block;margin-top:10px;color:var(--price);font-size:13px;font-weight:700}
 .library-card{display:flex;flex-direction:column;justify-content:space-between;padding:0}
 .library-card a{display:block;padding:12px 12px 0}
-.library-card .game-entry-shortcut{margin:10px 0 0;padding:8px 12px;border-top:1px solid var(--line);background:var(--stripe);justify-content:flex-end}
+.library-card .game-entry-shortcut{margin:10px 0 0;padding:8px 12px;border-top:1px solid var(--line);background:var(--stripe);justify-content:space-between}
 .home-quest-card h3{margin:0;font-size:14px;color:var(--strong);overflow-wrap:anywhere}
 .home-quest-card dl{display:grid;gap:4px;margin:8px 0 0;font-size:12px}
 .home-quest-card dl div{display:flex;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px dotted var(--line)}

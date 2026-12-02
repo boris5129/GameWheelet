@@ -147,6 +147,11 @@ const games = [
     art: 'violet', initial: 'N', source: 'https://apps.apple.com/kr/app/id1585915174', aliases: ['니케', 'NIKKE', '승리의여신'],
     image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/e1/43/d9/e143d979-fc70-1319-9c21-d2762d9031c0/Placeholder.mill/1200x630wa.jpg',
   },
+  {
+    id: 'silver-palace', name: '실버 팰리스', studio: 'Elementa', genre: '오픈월드 액션 RPG · 출시 예정 (2026-12-14)', platform: 'PC · 모바일 · PS5',
+    art: 'violet', initial: 'S', source: 'https://silverpalace.elementagames.com/en-us/', aliases: ['실버팰리스', '실버팰릭스', 'Silver Palace'],
+    image: 'https://s.elementagames.com/uploads/file/20260624/3ae4043903b25b0ac443b70209ce4c06.jpg',
+  },
 ];
 
 const gameImagesCheckedDate = '2026-12-02';
@@ -722,7 +727,7 @@ function library(state) {
   return `<div class="page-heading"><h1>내 게임</h1>${action('game', '게임 추가')}</div>
     ${state.userGames.length ? `<div class="record-grid">${state.userGames.map(game => `<article class="record-card library-card">
       <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(gameToday(game)) ? '완료' : '미완료'}${gameCheckin(game) ? ` · 웹 출석 ${checkinDates(game).has(checkinToday(game)) ? '완료' : '미완료'}` : ''}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
-      <div class="game-entry-shortcut">${gameCheckin(game) ? checkinLink(gameCheckin(game), true) : ''}${addPayment(game.id)}</div></article>`).join('')}</div>`
+      <div class="game-entry-shortcut">${addPayment(game.id)}${gameCheckin(game) ? checkinLink(gameCheckin(game), true) : ''}</div></article>`).join('')}</div>`
     : '<p class="empty">등록한 게임이 없습니다. 게임 추가에서 목록 선택 또는 직접 등록을 할 수 있습니다.</p>'}`;
 }
 
