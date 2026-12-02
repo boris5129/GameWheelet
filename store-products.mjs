@@ -85,7 +85,21 @@ const pubgCoinProducts = [[100, 1400], [510, 7000], [1050, 14000], [2700, 35000]
   price, source: kakaoPubgPrices, label: '공식 · 카카오 배틀그라운드',
   conditions: '2026-11-30 카카오 PC 적용가이며 보너스 포함 수량입니다. 12월 정기 업데이트부터 가격이 변경되니 결제일의 영수증을 확인하세요.'
 }));
+const nexonCash = (catalogId, source) => [{ id: catalogId + '-cash', name: '넥슨캐시 충전', type: '재화 충전', reward: '', source,
+  conditions: '넥슨캐시로 게임 아이템을 구매합니다. 실제 원화 결제액과 받은 아이템을 직접 입력하세요.' }];
+const appCharge = (catalogId, appId, name = '재화 충전') => [{ id: catalogId + '-app', name, type: '재화 충전', reward: '', platform: 'App Store',
+  source: appStore(appId), conditions: '게임 안 상점에서 결제한 실제 원화 금액과 받은 재화를 입력하세요. Google Play나 PC 결제라면 결제 플랫폼을 바꿔 주세요.' }];
 const pcProducts = {
+  dnf: nexonCash('dnf', 'https://df.nexon.com/'),
+  mabinogi: nexonCash('mabinogi', 'https://mabinogi.nexon.com/'),
+  sa: nexonCash('sa', 'https://sa.nexon.com/'),
+  mabimo: appCharge('mabimo', '1441742921'),
+  bluearchive: appCharge('bluearchive', '1571873795', '청휘석 충전'),
+  lineagem: appCharge('lineagem', '1474589366'),
+  lineagew: appCharge('lineagew', '1444980563'),
+  aion2: appCharge('aion2', '1470173983'),
+  sla: appCharge('sla', '1662742277'),
+  sena: appCharge('sena', '6479595079'),
   maple: [
     { id: 'maple-supply', name: '특별 보급 패스', type: '시즌패스', priceLabel: '49,800 넥슨캐시', reward: '아로나의 보급품 지원 해제', source: mapleUpdate,
       conditions: '2026-11-19~12-16 판매. 넥슨캐시로 구매하며 출석 횟수에 따라 보상을 수령합니다.' },
@@ -129,7 +143,7 @@ export function officialCheckout(catalogId) {
 export function storeProducts(catalogId) {
   if (Object.hasOwn(pcProducts, catalogId)) return pcProducts[catalogId].map(product => ({
     price: null, label: '공식 · 원화 직접 입력', ...product,
-    platform: product.id === 'pubg-gcoin' ? 'Steam' : 'PC 공식 결제', checkedDate: storeCheckedDate
+    platform: product.platform || (product.id === 'pubg-gcoin' ? 'Steam' : 'PC 공식 결제'), checkedDate: storeCheckedDate
   }));
   if (!Object.hasOwn(catalogs, catalogId)) return [];
   const [path, currency, prices] = catalogs[catalogId];

@@ -47,6 +47,56 @@ export const games = [
     art: 'cyan', initial: 'F', source: 'https://fconline.nexon.com/main/index', aliases: ['피파', '피파온라인', 'FC온라인'],
     image: 'https://ssl.nexon.com/s2/game/fc/online/obt/banner_facebook.jpg',
   },
+  {
+    id: 'dnf', name: '던전앤파이터', studio: '넥슨', genre: '액션 RPG', platform: 'PC',
+    art: 'amber', initial: 'D', source: 'https://df.nexon.com/', aliases: ['던파', 'DNF', '던전 앤 파이터'],
+    image: '',
+  },
+  {
+    id: 'mabinogi', name: '마비노기', studio: '넥슨', genre: 'MMORPG', platform: 'PC',
+    art: 'cyan', initial: 'M', source: 'https://mabinogi.nexon.com/', aliases: ['마비', 'Mabinogi'],
+    image: 'https://ssl.nexon.com/s2/game/mabinogi/mabiweb/homepage/images/common/meta.jpg',
+  },
+  {
+    id: 'mabimo', name: '마비노기 모바일', studio: '넥슨', genre: 'MMORPG', platform: '모바일 · PC',
+    art: 'cyan', initial: 'M', source: 'https://apps.apple.com/kr/app/id1441742921', aliases: ['마비모', '마비노기M'],
+    image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/35/21/41/35214174-caac-be0f-93b2-738174f446d4/Placeholder.mill/1200x630wa.jpg',
+  },
+  {
+    id: 'bluearchive', name: '블루 아카이브', studio: '넥슨', genre: '수집형 RPG', platform: '모바일 · PC',
+    art: 'cyan', initial: 'B', source: 'https://bluearchive.nexon.com/', aliases: ['블아', '블루아카', 'Blue Archive'],
+    image: 'https://nxm-clw-cdn.dn.nexoncdn.co.kr/ba/events/2026/11/pandemonium_mk7nm1my/meta_en.png',
+  },
+  {
+    id: 'sa', name: '서든어택', studio: '넥슨', genre: 'FPS', platform: 'PC',
+    art: 'violet', initial: 'S', source: 'https://sa.nexon.com/', aliases: ['서든', 'Sudden Attack'],
+    image: 'https://img.sa.nexon.com/images/common/sns2.jpg',
+  },
+  {
+    id: 'lineagem', name: '리니지M', studio: 'NC', genre: 'MMORPG', platform: '모바일 · PC',
+    art: 'amber', initial: 'L', source: 'https://lineagem.plaync.com/', aliases: ['리니지 M', '린엠', 'Lineage M'],
+    image: 'https://fizz-download.playnccdn.com/download/v2/buckets/marketing-platform/files/1a1e8c7e9f1-f56fe76e-2309-40fa-9d54-a9f35ec15565',
+  },
+  {
+    id: 'lineagew', name: '리니지W', studio: 'NC', genre: 'MMORPG', platform: '모바일 · PC',
+    art: 'violet', initial: 'L', source: 'https://lineagew.plaync.com/', aliases: ['리니지 W', '린더블', 'Lineage W'],
+    image: 'https://fizz-download.playnccdn.com/download/v2/buckets/marketing-platform/files/1a17aedbbb6-f9d1209e-4ff0-4e10-87cd-29636e84ecd1',
+  },
+  {
+    id: 'aion2', name: '아이온2', studio: 'NC', genre: 'MMORPG', platform: 'PC · 모바일',
+    art: 'cyan', initial: 'A', source: 'https://aion2.plaync.com/', aliases: ['아이온 2', 'AION2', 'AION 2'],
+    image: 'https://fizz-download.playnccdn.com/download/v2/buckets/conti-upload/files/1a0efb88d12-df92f529-b73e-48c9-9439-c770d664467c',
+  },
+  {
+    id: 'sla', name: '나 혼자만 레벨업:어라이즈', studio: '넷마블', genre: '액션 RPG', platform: '모바일 · PC',
+    art: 'violet', initial: 'S', source: 'https://apps.apple.com/kr/app/id1662742277', aliases: ['나혼렙', '나혼자만레벨업', 'Solo Leveling'],
+    image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/02/11/87/0211876c-b649-7e32-bcee-22640271f859/Placeholder.mill/1200x630wa.jpg',
+  },
+  {
+    id: 'sena', name: '세븐나이츠 리버스', studio: '넷마블', genre: '수집형 RPG', platform: '모바일 · PC',
+    art: 'amber', initial: 'S', source: 'https://apps.apple.com/kr/app/id6479595079', aliases: ['세나', '세나 리버스', '세븐나이츠'],
+    image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/c6/6b/01/c66b01ea-f6ba-ecd9-81e9-fab4853f6c67/Placeholder.mill/1200x630wa.jpg',
+  },
 ];
 
-export const gameImagesCheckedDate = '2026-11-30';
+export const gameImagesCheckedDate = '2026-12-02';

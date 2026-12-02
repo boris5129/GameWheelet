@@ -10,6 +10,8 @@ const daily = { id: 'daily', name: '기본 일퀘 보상', cycle: 'daily' };
 const personalWeekly = { id: 'weekly', name: '내 주간 보상', cycle: 'weekly' };
 const valorantMissions = 'https://playvalorant.com/ko-kr/news/game-updates/progression-update-explainer-faq/';
 const fcoMissions = 'https://fconline.nexon.com/news/notice/view?n4ArticleSN=6395';
+const dnfChecklist = 'https://www.invenglobal.com/articles/28256/dnf-daily-weekly-checklist-daily-and-weekly-content-guide';
+const aion2Daily = 'https://www.inven.co.kr/board/aion2/6444/370';
 const catalogDailies = {
   maple: { name: '아케인리버·그란디스 일일 퀘스트', source: 'https://maplestory.nexon.com/news/update/806' },
   valorant: { name: '일일 보너스 · 체크포인트', source: valorantMissions },
@@ -28,6 +30,12 @@ const catalogQuests = {
   ],
   pubg: [
     { id: 'pubg-supply', name: '이벤트 센터 · 주간 보급', cycle: 'weekly', weekday: 3, source: 'https://pubg.com/ko/news/8725' },
+  ],
+  dnf: [
+    { id: 'dnf-weekly', name: '주간 던전 · 레이드', cycle: 'weekly', weekday: 4, source: dnfChecklist },
+  ],
+  aion2: [
+    { id: 'aion2-weekly', name: '주간 숙제', cycle: 'weekly', weekday: 3, source: aion2Daily },
   ],
   fco: [
     { id: 'fco-weekly', name: '미션 허브 · 주간 미션', cycle: 'weekly', source: fcoMissions },
@@ -72,7 +80,7 @@ const catalogQuests = {
 // Daily reset in Korean time (KST, UTC+9). HoYoverse/Kuro Asia servers reset at 04:00 UTC+8 = 05:00 KST.
 // verified: false means no official time was found, so midnight is used and the user can change it in 게임 설정.
 const hoyoReset = { hour: 5, label: '매일 05:00 (아시아 서버 04:00 UTC+8)', verified: true, source: 'https://genshin-impact.fandom.com/wiki/Reset' };
-export const resetCheckedDate = '2026-12-01';
+export const resetCheckedDate = '2026-12-02';
 export const catalogResets = {
   genshin: hoyoReset,
   hsr: { ...hoyoReset, source: 'https://progameguides.com/honkai-star-rail/honkai-star-rail-daily-reset-time/' },
@@ -83,6 +91,16 @@ export const catalogResets = {
   valorant: { hour: 0, label: '자정 기준 (일일 보너스는 계정마다 24시간 주기)', verified: false, source: valorantMissions },
   pubg: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
   fco: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  dnf: { hour: 6, label: '매일 06:00 (주간 초기화 목요일 06:00)', verified: true, source: dnfChecklist },
+  bluearchive: { hour: 4, label: '매일 04:00', verified: true, source: 'https://game8.jp/blue-archive/708210' },
+  aion2: { hour: 5, label: '매일 05:00 (주간 초기화 수요일 05:00)', verified: true, source: aion2Daily },
+  sla: { hour: 9, label: '매일 09:00 (한국 서버)', verified: true, source: 'https://dotesports.com/solo-leveling-arise/news/solo-leveling-arise-reset-time-everything-you-should-do-after-daily-reset' },
+  mabinogi: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  mabimo: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  sa: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  lineagem: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  lineagew: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  sena: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
 };
 
 export const validResetHour = value => Number.isInteger(value) && value >= 0 && value <= 23;
