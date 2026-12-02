@@ -1559,10 +1559,14 @@ function sources() {
     ${rest.length ? `<details class="source-more"><summary>더보기 (${rest.length}개)</summary>${rest.map(sourceLink).join('')}</details>` : ''}</aside>`;
 }
 
-// Home shows only a few of the user's own games; the full catalog lives on the 게임 정보 page.
-const homeGameCount = 4;
-function homeGames(userGames) {
-  const shown = userGames.slice(0, homeGameCount);
+// Home shows up to five of the user's own games; the full catalog lives on the 게임 정보 page.
+const homeGameCount = 5;
+// Order: most money spent (net) first; ties keep the order the games were added.
+function homeGames(userGames, transactions) {
+  const spent = new Map(userGames.map(game => [game.id, totals(transactions, { gameId: game.id }).net]));
+  const shown = userGames.map((game, index) => ({ game, index }))
+    .sort((a, b) => spent.get(b.game.id) - spent.get(a.game.id) || a.index - b.index)
+    .slice(0, homeGameCount).map(item => item.game);
   const browse = '<a class="button" href="#catalog">게임 둘러보기 <span aria-hidden="true">↗</span></a>';
   return `<section class="directory home-games" aria-labelledby="home-games-title">
     <div class="section-title"><h2 id="home-games-title">내 게임</h2><span>${userGames.length > homeGameCount ? `<a href="#library">전체 ${userGames.length}개 보기 ↗</a>` : `${userGames.length}개 게임`}</span></div>
@@ -1612,7 +1616,7 @@ function home() {
     ${budgetPanel(state, localDate(now).slice(0, 7), true)}
     ${homeQuests(state.userGames, now)}
     ${upcomingWishes(state)}
-    ${homeGames(state.userGames)}<div class="lower-grid"><section>${title('최근 과금 기록')}${entryList(state, recent, false)}</section>${sources()}</div>`;
+    ${homeGames(state.userGames, state.transactions)}<div class="lower-grid"><section>${title('최근 과금 기록')}${entryList(state, recent, false)}</section>${sources()}</div>`;
 }
 
 function detail(id, personal, tab) {
