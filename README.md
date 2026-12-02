@@ -16,7 +16,18 @@ Windows에서 저장소의 `겜계부.html`을 Chrome 또는 Edge로 여세요. 
 
 저장소 루트에서 `node --test tests/domain.mjs tests/planner.mjs tests/browser.cjs`를 실행하면 기본적으로 로컬 HTML을 검증합니다. 다른 주소를 검증하려면 `GAME_WALLET_URL`을 지정합니다. 기존 Chromium을 쓰려면 `CHROMIUM_PATH`를 지정합니다. `GAME_WALLET_CAPTURES`를 지정하면 스크린샷을 해당 폴더에 저장합니다. npm이 없는 Node.js 환경에서는 `node build-browser.mjs`로 같은 번들을 생성할 수 있습니다.
 
-정적 호스팅에는 `겜계부.html` 하나만 올려도 됩니다. 상대 경로와 해시 탐색으로 GitHub Pages 프로젝트 경로에서도 실행할 수 있습니다.
+정적 호스팅에는 `겜계부.html` 하나만 올려도 실행됩니다. 상대 경로와 해시 탐색으로 GitHub Pages 프로젝트 경로에서도 실행할 수 있습니다.
+
+## 휴대폰 홈 화면에 추가
+
+https 주소(예: GitHub Pages)로 열면 휴대폰 홈 화면에 앱처럼 추가할 수 있습니다. 이때는 `겜계부.html`과 함께 `index.html`, `manifest.webmanifest`, `sw.js`, `pwa/` 폴더를 같은 위치에 올립니다. 저장소 루트를 그대로 GitHub Pages로 공개하면 됩니다.
+
+- Android Chrome: 주소를 연 뒤 메뉴(⋮) → 홈 화면에 추가(또는 앱 설치).
+- iPhone Safari: 주소를 연 뒤 공유 버튼 → 홈 화면에 추가.
+
+홈 화면에서 열면 주소창 없이 전체 화면으로 실행되고, 한 번 연 뒤에는 인터넷 없이도 열립니다. 앱 정보와 오프라인 지원은 http(s) 주소에서만 켜지므로 PC에서 `겜계부.html`을 직접 여는 방식은 그대로입니다.
+
+기록은 기기와 주소마다 따로 저장됩니다. PC 기록을 휴대폰에서 보려면 PC에서 백업 내보내기 → 파일을 휴대폰으로 옮김 → 휴대폰 앱에서 백업 가져오기를 합니다. 휴대폰에서 반대로 옮길 때도 같습니다. 화면 파일을 고쳐 다시 올리면 `sw.js`의 `VERSION`을 올려 예전 저장본을 바꿉니다. 아이콘은 `node pwa/make-icons.cjs`로 다시 만들 수 있습니다.
 
 - [단계와 완료 조건](PROJECT_PLAN.md)
 - [디자인 비교](DESIGN_GUIDE.md)
