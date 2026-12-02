@@ -1161,7 +1161,38 @@ const { productError } = modules["./product-domain.mjs"];
 const { validBudgets } = modules["./budget.mjs"];
 const { validWishlist } = modules["./wishlist.mjs"];
 
-const key = 'game-wallet';
+const guestKey = 'game-wallet';
+let key = guestKey;
+let saveListener = null;
+
+// 로그인하면 계정별 칸(game-wallet:account:<id>)에, 로그아웃하면 이 기기 기본 칸에 저장합니다.
+const accountStorageKey = accountId => accountId ? guestKey + ':account:' + accountId : guestKey;
+
+function useAccount(accountId) {
+  key = accountStorageKey(accountId);
+}
+
+function setSaveListener(listener) {
+  saveListener = listener;
+}
+
+function hasRecords(state) {
+  return Boolean(state?.userGames?.length || state?.transactions?.length || state?.products?.length || state?.wishlist?.length);
+}
+
+function checkState(stored) {
+  const state = stored?.schemaVersion === 1 ? { ...stored, schemaVersion: 2, products: [] } : stored;
+  return validState(state) ? state : null;
+}
+
+function readGuestState() {
+  const raw = localStorage.getItem(guestKey);
+  return raw === null ? empty() : checkState(JSON.parse(raw)) || empty();
+}
+
+function clearAccountCache(accountId) {
+  if (accountId) localStorage.removeItem(accountStorageKey(accountId));
+}
 const empty = () => ({ schemaVersion: 2, userGames: [], transactions: [], products: [] });
 const hasText = (record, fields) => fields.every(field => typeof record?.[field] === 'string');
 
@@ -1191,13 +1222,15 @@ function updateState(change) {
   const state = readState();
   change(state);
   localStorage.setItem(key, JSON.stringify(state));
+  saveListener?.(state);
   return state;
 }
 
-function replaceState(stored) {
-  const state = stored?.schemaVersion === 1 ? { ...stored, schemaVersion: 2, products: [] } : stored;
-  if (!validState(state)) throw new Error('백업의 기록 형식이나 버전을 확인할 수 없습니다.');
+function replaceState(stored, { notify = true } = {}) {
+  const state = checkState(stored);
+  if (!state) throw new Error('백업의 기록 형식이나 버전을 확인할 수 없습니다.');
   localStorage.setItem(key, JSON.stringify(state));
+  if (notify) saveListener?.(state);
   return state;
 }
 
@@ -1208,7 +1241,121 @@ function readRawState() {
 function resetState() {
   localStorage.removeItem(key);
 }
-return { readState, updateState, replaceState, readRawState, resetState };
+return { accountStorageKey, useAccount, setSaveListener, hasRecords, checkState, readGuestState, clearAccountCache, readState, updateState, replaceState, readRawState, resetState };
+})();
+
+modules["./auth.mjs"] = (() => {
+const { hasRecords } = modules["./storage.mjs"];
+
+// 로그인 기능의 틀입니다. 실제 로그인 서비스(Firebase, Supabase 등)는 아직 정하지 않았으므로
+// 아래 "로그인 서비스 약속"만 지키면 어떤 서비스든 끼워 넣을 수 있게 만들었습니다.
+//
+// 로그인 서비스 약속 (provider)
+//   id, label            서비스 이름
+//   ready                실제로 로그인할 수 있으면 true
+//   methods              지원하는 방식: 'google', 'email' 중 일부
+//   restore()            예전에 로그인한 사용자가 있으면 돌려줌 (없으면 null)
+//   signIn(method, form) 로그인 후 사용자 { id, name, email } 를 돌려줌
+//   signUp(form)         이메일 가입 후 사용자를 돌려줌
+//   signOut()            로그아웃
+//   loadRecords(user)    계정에 저장된 기록 (없으면 null)
+//   saveRecords(user, state) 계정에 기록 저장
+// 모든 함수는 Promise를 돌려줍니다.
+
+const sessionKey = 'game-wallet-test-session';
+const accountsKey = 'game-wallet-test-accounts';
+const cloudKey = id => 'game-wallet-test-cloud:' + id;
+
+const loginMethods = { google: '구글로 로그인', email: '이메일로 로그인' };
+
+function userLabel(user) {
+  return user?.name || user?.email || '내 계정';
+}
+
+function validEmailForm(form) {
+  const email = String(form?.email || '').trim().toLowerCase();
+  const password = String(form?.password || '');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('이메일 주소를 확인하세요.');
+  if (password.length < 6) throw new Error('비밀번호는 6자 이상 입력하세요.');
+  return { email, password };
+}
+
+// 처음 로그인할 때 이 기기 기록과 계정 기록을 어떻게 합칠지 정합니다.
+//   'empty'      둘 다 비어 있음 → 새로 시작
+//   'account'    계정에만 기록 → 계정 기록 사용
+//   'move'       이 기기에만 기록 → 계정으로 옮길지 묻기
+//   'choose'     둘 다 기록 → 어느 쪽을 쓸지 묻기
+function migrationPlan(deviceState, accountState) {
+  const device = hasRecords(deviceState);
+  const account = hasRecords(accountState);
+  if (device && account) return 'choose';
+  if (device) return 'move';
+  if (account) return 'account';
+  return 'empty';
+}
+
+function recordSummary(state) {
+  const count = value => Array.isArray(value) ? value.length : 0;
+  return `게임 ${count(state?.userGames)}개, 과금 기록 ${count(state?.transactions)}건`;
+}
+
+// 아직 서비스를 정하지 않았을 때 쓰는 자리 표시용 서비스입니다. 로그인 버튼은 "준비 중"으로 보입니다.
+function pendingProvider() {
+  const notReady = () => Promise.reject(new Error('로그인 방식은 준비 중입니다. 지금은 이 브라우저에 저장됩니다.'));
+  return {
+    id: 'pending', label: '준비 중', ready: false, methods: ['google', 'email'],
+    restore: () => Promise.resolve(null), signIn: notReady, signUp: notReady,
+    signOut: () => Promise.resolve(), loadRecords: () => Promise.resolve(null), saveRecords: notReady,
+  };
+}
+
+// 체험용 서비스: 진짜 서버 대신 이 브라우저 안에 "가짜 계정"과 "가짜 온라인 저장소"를 만듭니다.
+// 주소 끝에 ?login=test 를 붙였을 때만 켜지며, 화면 흐름을 확인하는 용도입니다.
+function testProvider(storage = globalThis.localStorage) {
+  const read = (name, fallback) => {
+    const raw = storage.getItem(name);
+    return raw === null ? fallback : JSON.parse(raw);
+  };
+  const remember = user => {
+    storage.setItem(sessionKey, JSON.stringify(user));
+    return user;
+  };
+  return {
+    id: 'test', label: '체험용 로그인', ready: true, methods: ['google', 'email'],
+    async restore() {
+      return read(sessionKey, null);
+    },
+    async signIn(method, form) {
+      if (method === 'google') return remember({ id: 'test-google', name: '체험 사용자', email: 'test@example.com' });
+      const { email, password } = validEmailForm(form);
+      const account = read(accountsKey, {})[email];
+      if (!account || account.password !== password) throw new Error('이메일 또는 비밀번호가 맞지 않습니다.');
+      return remember({ id: account.id, name: '', email });
+    },
+    async signUp(form) {
+      const { email, password } = validEmailForm(form);
+      const accounts = read(accountsKey, {});
+      if (accounts[email]) throw new Error('이미 가입된 이메일입니다. 로그인하세요.');
+      accounts[email] = { id: 'test-' + Object.keys(accounts).length + '-' + email.replace(/[^a-z0-9]/g, ''), password };
+      storage.setItem(accountsKey, JSON.stringify(accounts));
+      return remember({ id: accounts[email].id, name: '', email });
+    },
+    async signOut() {
+      storage.removeItem(sessionKey);
+    },
+    async loadRecords(user) {
+      return read(cloudKey(user.id), null);
+    },
+    async saveRecords(user, state) {
+      storage.setItem(cloudKey(user.id), JSON.stringify(state));
+    },
+  };
+}
+
+function chooseProvider(search = '') {
+  return new URLSearchParams(search).get('login') === 'test' ? testProvider() : pendingProvider();
+}
+return { loginMethods, userLabel, validEmailForm, migrationPlan, recordSummary, pendingProvider, testProvider, chooseProvider };
 })();
 
 modules["./backup.mjs"] = (() => {
@@ -1435,7 +1582,8 @@ return { budgetPanel, budgetForm, budgetPreviewText, spendingTabs, statsView, wi
 modules["./app.mjs"] = (() => {
 const { calendar, calendarView, dailyQuestCalendar, shiftMonth } = modules["./calendar.mjs"];
 const { gameImagesCheckedDate, games } = modules["./data.mjs"];
-const { readRawState, readState, replaceState, resetState, updateState } = modules["./storage.mjs"];
+const { checkState, clearAccountCache, readGuestState, readRawState, readState, replaceState, resetState, setSaveListener, updateState, useAccount } = modules["./storage.mjs"];
+const { chooseProvider, loginMethods, migrationPlan, recordSummary, userLabel } = modules["./auth.mjs"];
 const { backupFileName, createBackup, parseBackup } = modules["./backup.mjs"];
 const { localDate, statuses, totals, validateEntry } = modules["./domain.mjs"];
 const { action, addPayment, gamesBySpend, checkinLink, checkinToggle, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, questProgressBar, resetNote, spending, summary } = modules["./records.mjs"];
@@ -2151,8 +2299,206 @@ dialog.addEventListener('submit', event => {
 dialog.addEventListener('close', () => {
   pendingBackup = null;
 });
+
+// ── 로그인 ──────────────────────────────────────────────
+// 로그인 서비스는 auth.mjs의 약속을 따르는 어떤 서비스든 쓸 수 있습니다. 지금은 "준비 중"이고,
+// 주소에 ?login=test 를 붙이면 이 브라우저 안에서만 동작하는 체험용 로그인으로 흐름을 볼 수 있습니다.
+const provider = chooseProvider(location.search);
+const accountButton = document.querySelector('[data-account-open]');
+const accountLabel = document.querySelector('[data-account-label]');
+const storageNote = document.querySelector('[data-storage-note]');
+const footerNote = document.querySelector('[data-footer-note]');
+const emptyState = () => ({ schemaVersion: 2, userGames: [], transactions: [], products: [] });
+let user = null;
+let syncStatus = '';
+let pendingLogin = null;
+let saving = Promise.resolve();
+
+function showAccount() {
+  const labels = { loading: '계정에서 불러오는 중…', saving: '계정에 저장 중…', saved: '계정에 저장됨', failed: '계정 저장 실패 · 다시 시도해 주세요' };
+  accountLabel.textContent = user ? userLabel(user) : '로그인';
+  accountButton.dataset.status = user ? syncStatus || 'saved' : 'guest';
+  accountButton.title = user ? `${userLabel(user)} · ${labels[syncStatus] || labels.saved}` : '로그인하면 다른 기기에서도 같은 기록을 볼 수 있어요';
+  const note = user ? `기록은 ${escape(userLabel(user))} 계정에 저장됩니다` : '개인 기록은 이 브라우저에 저장됩니다';
+  footerNote.innerHTML = note;
+  storageNote.textContent = user ? '내 게임 지출 장부 · 계정에 저장' : '내 게임 지출 장부 · 기록은 이 브라우저에만 저장';
+}
+
+function saveToAccount(next) {
+  if (!user) return;
+  const owner = user;
+  syncStatus = 'saving';
+  showAccount();
+  saving = saving.then(() => provider.saveRecords(owner, next)).then(() => {
+    if (user === owner) syncStatus = 'saved';
+  }, () => {
+    if (user === owner) syncStatus = 'failed';
+  }).then(showAccount);
+}
+setSaveListener(saveToAccount);
+
+function openAccount(message = '') {
+  const methods = provider.methods;
+  const disabled = provider.ready ? '' : ' disabled';
+  const error = `<p class="form-error" role="alert"${message ? '' : ' hidden'}>${escape(message)}</p>`;
+  dialog.innerHTML = user ? `<h2 id="dialog-title">내 계정</h2><form data-form="account-out" class="record-form">
+      <p><strong>${escape(userLabel(user))}</strong>${user.email && user.name ? `<br><span class="account-sub">${escape(user.email)}</span>` : ''}</p>
+      <p class="account-sub">기록은 이 계정에 저장되어 로그인한 다른 기기에서도 볼 수 있습니다.${provider.ready && provider.id === 'test' ? ' (체험용 로그인)' : ''}</p>
+      ${error}
+      <div class="form-actions"><button type="button" class="button secondary" data-close>닫기</button><button class="button" type="submit">로그아웃</button></div></form>`
+    : `<h2 id="dialog-title">로그인</h2><form data-form="account-in" class="record-form account-form">
+      <p class="account-sub">로그인하면 휴대폰과 PC에서 같은 기록을 볼 수 있어요. 로그인하지 않아도 지금처럼 이 브라우저에 저장해서 쓸 수 있습니다.</p>
+      ${provider.ready ? (provider.id === 'test' ? '<p class="account-notice">체험용 로그인입니다. 실제 서버 없이 이 브라우저 안에서만 동작합니다.</p>' : '')
+        : '<p class="account-notice">로그인 방식은 준비 중입니다. 곧 열릴 예정이에요.</p>'}
+      ${methods.includes('google') ? `<button type="button" class="button account-google" data-login="google"${disabled}>${loginMethods.google}</button>` : ''}
+      ${methods.includes('email') ? `<div class="account-or" aria-hidden="true"><span>또는 이메일</span></div>
+      <label>이메일<input type="email" name="email" autocomplete="email"${disabled}></label>
+      <label>비밀번호<input type="password" name="password" autocomplete="current-password" minlength="6"${disabled}></label>
+      ${error}
+      <div class="form-actions"><button type="button" class="button secondary" data-login="signup"${disabled}>가입하기</button><button class="button" type="submit"${disabled}>로그인</button></div>` : error}
+      <button type="button" class="link-button" data-close>로그인 없이 계속 쓰기</button></form>`;
+  if (!dialog.open) dialog.showModal();
+}
+
+function accountError(failure) {
+  const error = dialog.querySelector('.form-error');
+  if (!error) return;
+  error.textContent = failure?.name === 'Error' ? failure.message : '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  error.hidden = false;
+}
+
+function busy(on) {
+  dialog.querySelectorAll('button, input').forEach(control => {
+    if (on) control.dataset.wasDisabled = control.disabled;
+    control.disabled = on || control.dataset.wasDisabled === 'true';
+  });
+}
+
+function finishLogin(nextUser, records, upload) {
+  user = nextUser;
+  syncStatus = 'saved';
+  useAccount(user.id);
+  state = replaceState(records, { notify: upload });
+  pendingLogin = null;
+  load();
+  render();
+  showAccount();
+  if (dialog.open) dialog.close();
+}
+
+// 처음 로그인할 때 이 기기 기록을 계정으로 옮길지 묻습니다.
+async function login(action, fields) {
+  busy(true);
+  try {
+    const nextUser = action === 'signup' ? await provider.signUp(fields) : await provider.signIn(action, fields);
+    let device = emptyState();
+    try {
+      device = readGuestState();
+    } catch {}
+    const account = checkState(await provider.loadRecords(nextUser));
+    const plan = migrationPlan(device, account);
+    if (plan === 'empty' || plan === 'account') return finishLogin(nextUser, account || emptyState(), false);
+    pendingLogin = { user: nextUser, device, account };
+    const choices = plan === 'move'
+      ? `<p>이 브라우저에 있는 기록(${recordSummary(device)})을 계정으로 옮길까요?</p>
+        <p class="account-sub">옮겨도 이 브라우저의 기록은 지워지지 않고, 로그아웃하면 다시 보입니다.</p>
+        <div class="form-actions"><button type="button" class="button secondary" data-migrate="fresh">빈 계정으로 시작</button><button type="button" class="button" data-migrate="device">계정으로 옮기기</button></div>`
+      : `<p>계정과 이 브라우저에 각각 기록이 있어요. 어느 기록을 쓸까요?</p>
+        <ul class="account-choices"><li>계정: ${recordSummary(account)}</li><li>이 브라우저: ${recordSummary(device)}</li></ul>
+        <p class="account-sub">이 브라우저 기록을 고르면 계정 기록이 그것으로 바뀝니다. 걱정되면 먼저 백업 내보내기를 해 두세요.</p>
+        <div class="form-actions"><button type="button" class="button secondary" data-migrate="device">이 브라우저 기록 사용</button><button type="button" class="button" data-migrate="account">계정 기록 사용</button></div>`;
+    dialog.innerHTML = `<h2 id="dialog-title">기록 옮기기</h2><div class="record-form">${choices}<p class="form-error" role="alert" hidden></p></div>`;
+  } catch (failure) {
+    busy(false);
+    accountError(failure);
+  }
+}
+
+async function logout() {
+  busy(true);
+  try {
+    await saving;
+    await provider.signOut();
+  } catch (failure) {
+    busy(false);
+    accountError(failure);
+    return;
+  }
+  try {
+    clearAccountCache(user.id);
+  } catch {}
+  user = null;
+  syncStatus = '';
+  useAccount(null);
+  load();
+  render();
+  showAccount();
+  dialog.close();
+}
+
+accountButton.addEventListener('click', () => openAccount());
+dialog.addEventListener('submit', event => {
+  const mode = event.target.dataset.form;
+  if (mode !== 'account-in' && mode !== 'account-out') return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (mode === 'account-out') logout();
+  else login('email', Object.fromEntries(new FormData(event.target)));
+}, true);
+dialog.addEventListener('click', event => {
+  const loginButton = event.target.closest('[data-login]');
+  if (loginButton) {
+    const form = dialog.querySelector('form');
+    login(loginButton.dataset.login, form ? Object.fromEntries(new FormData(form)) : {});
+    return;
+  }
+  const migrate = event.target.closest('[data-migrate]')?.dataset.migrate;
+  if (!migrate || !pendingLogin) return;
+  const { user: nextUser, device, account } = pendingLogin;
+  try {
+    if (migrate === 'device') finishLogin(nextUser, device, true);
+    if (migrate === 'fresh') finishLogin(nextUser, emptyState(), true);
+    if (migrate === 'account') finishLogin(nextUser, account, false);
+  } catch (failure) {
+    accountError(failure);
+  }
+});
+dialog.addEventListener('close', () => {
+  // 옮기기를 고르지 않고 창을 닫으면 로그인하지 않은 상태로 둡니다.
+  if (pendingLogin) provider.signOut().catch(() => {});
+  pendingLogin = null;
+});
+
+// 예전에 로그인했다면 계정 기록을 먼저 이 기기 사본으로 보여 주고, 계정에서 최신 기록을 받아 바꿉니다.
+async function restoreLogin() {
+  let saved = null;
+  try {
+    saved = await provider.restore();
+  } catch {}
+  if (!saved) return;
+  user = saved;
+  syncStatus = 'loading';
+  useAccount(user.id);
+  load();
+  render();
+  showAccount();
+  try {
+    const records = checkState(await provider.loadRecords(saved));
+    if (user !== saved) return;
+    if (records) state = replaceState(records, { notify: false });
+    syncStatus = 'saved';
+    load();
+    render();
+  } catch {
+    syncStatus = 'failed';
+  }
+  showAccount();
+}
+
 load();
 render();
+showAccount();
+restoreLogin();
 return {  };
 })();
 })();

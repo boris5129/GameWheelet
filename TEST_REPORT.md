@@ -1,5 +1,10 @@
 # 검증 결과
 
+## 2026년 12월 2일 Linux 클라우드 · 로그인 기능 틀
+
+- `node --test tests/domain.mjs tests/planner.mjs tests/auth.mjs tests/browser.cjs tests/login.cjs` 30개 통과(Chromium 회귀 6개 포함). 준비 중 상태의 로그인 버튼 비활성, 체험용 가입·로그인, 로그인 전 기록을 계정으로 옮기기, 다시 열었을 때 로그인 유지, 로그아웃 시 계정 사본 삭제, 빈 브라우저에서 로그인하면 계정 기록 받아 오기, 기존 회귀를 확인했습니다.
+- 1440px·390px 화면을 스크린샷으로 확인했습니다. 가로 넘침 없음. Windows 실행 확인은 하지 않았습니다.
+
 ## 2026년 12월 1일 Windows · 단일 파일 실행
 
 - `node --test tests/domain.mjs tests/planner.mjs tests/browser.cjs` 25개 통과(Chromium 회귀 5개 포함). 브라우저 테스트의 배너 그림 검사는 CSS에 넣은 그림을 확인하도록 바꿨습니다.

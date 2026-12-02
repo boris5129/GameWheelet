@@ -14,7 +14,7 @@ Windows에서 저장소의 `겜계부.html`을 Chrome 또는 Edge로 여세요. 
 
 먼저 저장소 루트에서 `npm ci`와 `npm run build`를 실행합니다. ES 모듈, `styles.css`, `templates/app.html`, `assets/worlds.webp`를 수정하면 빌드로 갱신된 `app.browser.js`와 `겜계부.html`을 함께 커밋합니다. `겜계부.html`은 빌드 결과물이므로 직접 고치지 않고 `templates/app.html`을 수정합니다. npm을 사용할 수 있는 개발 환경에서는 Playwright를 `npm install --no-save --package-lock=false playwright`와 `npx playwright install chromium`으로 설치합니다.
 
-저장소 루트에서 `node --test tests/domain.mjs tests/planner.mjs tests/browser.cjs`를 실행하면 기본적으로 로컬 HTML을 검증합니다. 다른 주소를 검증하려면 `GAME_WALLET_URL`을 지정합니다. 기존 Chromium을 쓰려면 `CHROMIUM_PATH`를 지정합니다. `GAME_WALLET_CAPTURES`를 지정하면 스크린샷을 해당 폴더에 저장합니다. npm이 없는 Node.js 환경에서는 `node build-browser.mjs`로 같은 번들을 생성할 수 있습니다.
+저장소 루트에서 `node --test tests/domain.mjs tests/planner.mjs tests/auth.mjs tests/browser.cjs tests/login.cjs`를 실행하면 기본적으로 로컬 HTML을 검증합니다. 다른 주소를 검증하려면 `GAME_WALLET_URL`을 지정합니다. 기존 Chromium을 쓰려면 `CHROMIUM_PATH`를 지정합니다. `GAME_WALLET_CAPTURES`를 지정하면 스크린샷을 해당 폴더에 저장합니다. npm이 없는 Node.js 환경에서는 `node build-browser.mjs`로 같은 번들을 생성할 수 있습니다.
 
 정적 호스팅에는 `겜계부.html` 하나만 올려도 실행됩니다. 상대 경로와 해시 탐색으로 GitHub Pages 프로젝트 경로에서도 실행할 수 있습니다.
 

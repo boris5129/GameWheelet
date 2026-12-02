@@ -15,6 +15,8 @@
 | records.mjs, calendar.mjs | 개인 기록·양식, 거래 기반 월간 캘린더 |
 | tests/domain.mjs | 거래 및 월간 캘린더 계산 검사 |
 | assets/worlds.webp | 시안용 오리지널 일러스트 |
+| auth.mjs | 로그인 틀: 서비스 약속(provider), 준비 중·체험용 서비스, 첫 로그인 기록 옮기기 판단 |
+| tests/auth.mjs · tests/login.cjs | 로그인 판단 단위 검사와 체험용 로그인 화면 흐름 검사 |
 | tests/browser.cjs | Chromium 화면과 사용자 동작 회귀 검사 |
 
 ## 기능 구현 시 구조
