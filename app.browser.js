@@ -92,9 +92,59 @@ const games = [
     art: 'cyan', initial: 'F', source: 'https://fconline.nexon.com/main/index', aliases: ['피파', '피파온라인', 'FC온라인'],
     image: 'https://ssl.nexon.com/s2/game/fc/online/obt/banner_facebook.jpg',
   },
+  {
+    id: 'dnf', name: '던전앤파이터', studio: '넥슨', genre: '액션 RPG', platform: 'PC',
+    art: 'amber', initial: 'D', source: 'https://df.nexon.com/', aliases: ['던파', 'DNF', '던전 앤 파이터'],
+    image: '',
+  },
+  {
+    id: 'mabinogi', name: '마비노기', studio: '넥슨', genre: 'MMORPG', platform: 'PC',
+    art: 'cyan', initial: 'M', source: 'https://mabinogi.nexon.com/', aliases: ['마비', 'Mabinogi'],
+    image: 'https://ssl.nexon.com/s2/game/mabinogi/mabiweb/homepage/images/common/meta.jpg',
+  },
+  {
+    id: 'mabimo', name: '마비노기 모바일', studio: '넥슨', genre: 'MMORPG', platform: '모바일 · PC',
+    art: 'cyan', initial: 'M', source: 'https://apps.apple.com/kr/app/id1441742921', aliases: ['마비모', '마비노기M'],
+    image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/35/21/41/35214174-caac-be0f-93b2-738174f446d4/Placeholder.mill/1200x630wa.jpg',
+  },
+  {
+    id: 'bluearchive', name: '블루 아카이브', studio: '넥슨', genre: '수집형 RPG', platform: '모바일 · PC',
+    art: 'cyan', initial: 'B', source: 'https://bluearchive.nexon.com/', aliases: ['블아', '블루아카', 'Blue Archive'],
+    image: 'https://nxm-clw-cdn.dn.nexoncdn.co.kr/ba/events/2026/11/pandemonium_mk7nm1my/meta_en.png',
+  },
+  {
+    id: 'sa', name: '서든어택', studio: '넥슨', genre: 'FPS', platform: 'PC',
+    art: 'violet', initial: 'S', source: 'https://sa.nexon.com/', aliases: ['서든', 'Sudden Attack'],
+    image: 'https://img.sa.nexon.com/images/common/sns2.jpg',
+  },
+  {
+    id: 'lineagem', name: '리니지M', studio: 'NC', genre: 'MMORPG', platform: '모바일 · PC',
+    art: 'amber', initial: 'L', source: 'https://lineagem.plaync.com/', aliases: ['리니지 M', '린엠', 'Lineage M'],
+    image: 'https://fizz-download.playnccdn.com/download/v2/buckets/marketing-platform/files/1a1e8c7e9f1-f56fe76e-2309-40fa-9d54-a9f35ec15565',
+  },
+  {
+    id: 'lineagew', name: '리니지W', studio: 'NC', genre: 'MMORPG', platform: '모바일 · PC',
+    art: 'violet', initial: 'L', source: 'https://lineagew.plaync.com/', aliases: ['리니지 W', '린더블', 'Lineage W'],
+    image: 'https://fizz-download.playnccdn.com/download/v2/buckets/marketing-platform/files/1a17aedbbb6-f9d1209e-4ff0-4e10-87cd-29636e84ecd1',
+  },
+  {
+    id: 'aion2', name: '아이온2', studio: 'NC', genre: 'MMORPG', platform: 'PC · 모바일',
+    art: 'cyan', initial: 'A', source: 'https://aion2.plaync.com/', aliases: ['아이온 2', 'AION2', 'AION 2'],
+    image: 'https://fizz-download.playnccdn.com/download/v2/buckets/conti-upload/files/1a0efb88d12-df92f529-b73e-48c9-9439-c770d664467c',
+  },
+  {
+    id: 'sla', name: '나 혼자만 레벨업:어라이즈', studio: '넷마블', genre: '액션 RPG', platform: '모바일 · PC',
+    art: 'violet', initial: 'S', source: 'https://apps.apple.com/kr/app/id1662742277', aliases: ['나혼렙', '나혼자만레벨업', 'Solo Leveling'],
+    image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/02/11/87/0211876c-b649-7e32-bcee-22640271f859/Placeholder.mill/1200x630wa.jpg',
+  },
+  {
+    id: 'sena', name: '세븐나이츠 리버스', studio: '넷마블', genre: '수집형 RPG', platform: '모바일 · PC',
+    art: 'amber', initial: 'S', source: 'https://apps.apple.com/kr/app/id6479595079', aliases: ['세나', '세나 리버스', '세븐나이츠'],
+    image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/c6/6b/01/c66b01ea-f6ba-ecd9-81e9-fab4853f6c67/Placeholder.mill/1200x630wa.jpg',
+  },
 ];
 
-const gameImagesCheckedDate = '2026-11-30';
+const gameImagesCheckedDate = '2026-12-02';
 return { games, gameImagesCheckedDate };
 })();
 
@@ -186,7 +236,21 @@ const pubgCoinProducts = [[100, 1400], [510, 7000], [1050, 14000], [2700, 35000]
   price, source: kakaoPubgPrices, label: '공식 · 카카오 배틀그라운드',
   conditions: '2026-11-30 카카오 PC 적용가이며 보너스 포함 수량입니다. 12월 정기 업데이트부터 가격이 변경되니 결제일의 영수증을 확인하세요.'
 }));
+const nexonCash = (catalogId, source) => [{ id: catalogId + '-cash', name: '넥슨캐시 충전', type: '재화 충전', reward: '', source,
+  conditions: '넥슨캐시로 게임 아이템을 구매합니다. 실제 원화 결제액과 받은 아이템을 직접 입력하세요.' }];
+const appCharge = (catalogId, appId, name = '재화 충전') => [{ id: catalogId + '-app', name, type: '재화 충전', reward: '', platform: 'App Store',
+  source: appStore(appId), conditions: '게임 안 상점에서 결제한 실제 원화 금액과 받은 재화를 입력하세요. Google Play나 PC 결제라면 결제 플랫폼을 바꿔 주세요.' }];
 const pcProducts = {
+  dnf: nexonCash('dnf', 'https://df.nexon.com/'),
+  mabinogi: nexonCash('mabinogi', 'https://mabinogi.nexon.com/'),
+  sa: nexonCash('sa', 'https://sa.nexon.com/'),
+  mabimo: appCharge('mabimo', '1441742921'),
+  bluearchive: appCharge('bluearchive', '1571873795', '청휘석 충전'),
+  lineagem: appCharge('lineagem', '1474589366'),
+  lineagew: appCharge('lineagew', '1444980563'),
+  aion2: appCharge('aion2', '1470173983'),
+  sla: appCharge('sla', '1662742277'),
+  sena: appCharge('sena', '6479595079'),
   maple: [
     { id: 'maple-supply', name: '특별 보급 패스', type: '시즌패스', priceLabel: '49,800 넥슨캐시', reward: '아로나의 보급품 지원 해제', source: mapleUpdate,
       conditions: '2026-11-19~12-16 판매. 넥슨캐시로 구매하며 출석 횟수에 따라 보상을 수령합니다.' },
@@ -230,7 +294,7 @@ function officialCheckout(catalogId) {
 function storeProducts(catalogId) {
   if (Object.hasOwn(pcProducts, catalogId)) return pcProducts[catalogId].map(product => ({
     price: null, label: '공식 · 원화 직접 입력', ...product,
-    platform: product.id === 'pubg-gcoin' ? 'Steam' : 'PC 공식 결제', checkedDate: storeCheckedDate
+    platform: product.platform || (product.id === 'pubg-gcoin' ? 'Steam' : 'PC 공식 결제'), checkedDate: storeCheckedDate
   }));
   if (!Object.hasOwn(catalogs, catalogId)) return [];
   const [path, currency, prices] = catalogs[catalogId];
@@ -335,6 +399,8 @@ const daily = { id: 'daily', name: '기본 일퀘 보상', cycle: 'daily' };
 const personalWeekly = { id: 'weekly', name: '내 주간 보상', cycle: 'weekly' };
 const valorantMissions = 'https://playvalorant.com/ko-kr/news/game-updates/progression-update-explainer-faq/';
 const fcoMissions = 'https://fconline.nexon.com/news/notice/view?n4ArticleSN=6395';
+const dnfChecklist = 'https://www.invenglobal.com/articles/28256/dnf-daily-weekly-checklist-daily-and-weekly-content-guide';
+const aion2Daily = 'https://www.inven.co.kr/board/aion2/6444/370';
 const catalogDailies = {
   maple: { name: '아케인리버·그란디스 일일 퀘스트', source: 'https://maplestory.nexon.com/news/update/806' },
   valorant: { name: '일일 보너스 · 체크포인트', source: valorantMissions },
@@ -353,6 +419,12 @@ const catalogQuests = {
   ],
   pubg: [
     { id: 'pubg-supply', name: '이벤트 센터 · 주간 보급', cycle: 'weekly', weekday: 3, source: 'https://pubg.com/ko/news/8725' },
+  ],
+  dnf: [
+    { id: 'dnf-weekly', name: '주간 던전 · 레이드', cycle: 'weekly', weekday: 4, source: dnfChecklist },
+  ],
+  aion2: [
+    { id: 'aion2-weekly', name: '주간 숙제', cycle: 'weekly', weekday: 3, source: aion2Daily },
   ],
   fco: [
     { id: 'fco-weekly', name: '미션 허브 · 주간 미션', cycle: 'weekly', source: fcoMissions },
@@ -397,7 +469,7 @@ const catalogQuests = {
 // Daily reset in Korean time (KST, UTC+9). HoYoverse/Kuro Asia servers reset at 04:00 UTC+8 = 05:00 KST.
 // verified: false means no official time was found, so midnight is used and the user can change it in 게임 설정.
 const hoyoReset = { hour: 5, label: '매일 05:00 (아시아 서버 04:00 UTC+8)', verified: true, source: 'https://genshin-impact.fandom.com/wiki/Reset' };
-const resetCheckedDate = '2026-12-01';
+const resetCheckedDate = '2026-12-02';
 const catalogResets = {
   genshin: hoyoReset,
   hsr: { ...hoyoReset, source: 'https://progameguides.com/honkai-star-rail/honkai-star-rail-daily-reset-time/' },
@@ -408,6 +480,16 @@ const catalogResets = {
   valorant: { hour: 0, label: '자정 기준 (일일 보너스는 계정마다 24시간 주기)', verified: false, source: valorantMissions },
   pubg: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
   fco: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  dnf: { hour: 6, label: '매일 06:00 (주간 초기화 목요일 06:00)', verified: true, source: dnfChecklist },
+  bluearchive: { hour: 4, label: '매일 04:00', verified: true, source: 'https://game8.jp/blue-archive/708210' },
+  aion2: { hour: 5, label: '매일 05:00 (주간 초기화 수요일 05:00)', verified: true, source: aion2Daily },
+  sla: { hour: 9, label: '매일 09:00 (한국 서버)', verified: true, source: 'https://dotesports.com/solo-leveling-arise/news/solo-leveling-arise-reset-time-everything-you-should-do-after-daily-reset' },
+  mabinogi: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  mabimo: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  sa: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  lineagem: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  lineagew: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  sena: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
 };
 
 const validResetHour = value => Number.isInteger(value) && value >= 0 && value <= 23;
@@ -1434,7 +1516,7 @@ warning.addEventListener('click', event => {
 
 const title = (name, note = '') => `<div class="section-title"><h2>${name}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 const symbol = game => `<span class="symbol ${game.art}" aria-hidden="true">${game.initial}</span>`;
-const gameImage = (game, loading = 'lazy') => `<img src="${escape(game.image)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer">`;
+const gameImage = (game, loading = 'lazy') => !game.image ? '' : `<img src="${escape(game.image)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer">`;
 const hero = `<section class="hero hybrid amber"><div class="hero-copy">
   <span class="eyebrow">GAME WALLET</span><h1>게임을 즐기는<br>나만의 플레이북</h1>
   <p>즐겨 하는 게임을 모아 보고, 내 게임의 지출을 기록하세요.</p>
@@ -1444,7 +1526,7 @@ const hero = `<section class="hero hybrid amber"><div class="hero-copy">
 function matchingGames() {
   const query = search.value.trim().toLocaleLowerCase('ko-KR').replace(/\s+/g, '');
   return games.filter(game => (filter === 'all' || game.genre === filter)
-    && [game.name, game.genre, game.studio, ...(game.aliases || [])].some(value => value.toLocaleLowerCase('ko-KR').replace(/\s+/g, '').includes(query)));
+    && [game.name, game.genre, ...(game.aliases || [])].some(value => value.toLocaleLowerCase('ko-KR').replace(/\s+/g, '').includes(query)));
 }
 function directory(layout = 'cards') {
   const matches = matchingGames();
