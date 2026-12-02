@@ -89,3 +89,5 @@ Phase 1에서 위 다섯 홈페이지를 재조회했으나 모두 프록시 CON
 - 초기화 시각: 던전앤파이터 06:00·목요일 주간([Inven Global](https://www.invenglobal.com/articles/28256/dnf-daily-weekly-checklist-daily-and-weekly-content-guide)), 블루 아카이브 04:00([game8](https://game8.jp/blue-archive/708210)), 아이온2 05:00·수요일 주간([인벤](https://www.inven.co.kr/board/aion2/6444/370)), 나 혼자만 레벨업:어라이즈 09:00([Dot Esports](https://dotesports.com/solo-leveling-arise/news/solo-leveling-arise-reset-time-everything-you-should-do-after-daily-reset)). 나머지(마비노기·마비노기 모바일·서든어택·리니지M·리니지W·세븐나이츠 리버스)는 공식 시각을 찾지 못해 ‘자정 기준 (공식 시각 미확인)’으로 두었고, 게임 설정에서 바꿀 수 있습니다.
 - 상품: 가격을 확인하지 못해 ‘넥슨캐시 충전’ 또는 ‘재화 충전’ 한 가지만 두고 금액은 직접 입력합니다. 블루 아카이브만 유료 재화 이름(청휘석)을 확인했습니다.
 - 웹 출석: 던전앤파이터 출석 이벤트(df.nexon.com/pg/attendance26, 2026-11-26~12-31)는 게임 안에서 던전을 깨야 출석되는 방식이라 웹 출석 주소로 넣지 않았습니다. 나머지 9종도 상시 웹 출석 페이지를 찾지 못했습니다. 필요하면 게임 설정에 직접 넣을 수 있습니다.
+
+- 2026-12-02 추가 수정: 블루 아카이브 이미지는 공식 홈페이지의 기간 한정 이벤트(영문) 공유 이미지였기 때문에, 한국 App Store 공유 이미지로 바꿨습니다. 승리의 여신: 니케를 추가했습니다(이미지·상품은 한국 App Store, 초기화 05:00은 [nikke.gg 패치 노트](https://nikke.gg/september-24-patch-notes)의 이벤트 기간이 매일 05:00(UTC+9)에 시작·종료되는 것을 근거로 함). 웹 출석 페이지는 찾지 못했습니다.

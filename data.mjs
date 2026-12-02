@@ -65,7 +65,7 @@ export const games = [
   {
     id: 'bluearchive', name: '블루 아카이브', studio: '넥슨', genre: '수집형 RPG', platform: '모바일 · PC',
     art: 'cyan', initial: 'B', source: 'https://bluearchive.nexon.com/', aliases: ['블아', '블루아카', 'Blue Archive'],
-    image: 'https://nxm-clw-cdn.dn.nexoncdn.co.kr/ba/events/2026/11/pandemonium_mk7nm1my/meta_en.png',
+    image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/95/37/80/9537806c-7756-3f22-3722-46fc3cfd6f18/Placeholder.mill/1200x630wa.jpg',
   },
   {
     id: 'sa', name: '서든어택', studio: '넥슨', genre: 'FPS', platform: 'PC',
@@ -96,6 +96,11 @@ export const games = [
     id: 'sena', name: '세븐나이츠 리버스', studio: '넷마블', genre: '수집형 RPG', platform: '모바일 · PC',
     art: 'amber', initial: 'S', source: 'https://apps.apple.com/kr/app/id6479595079', aliases: ['세나', '세나 리버스', '세븐나이츠'],
     image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/c6/6b/01/c66b01ea-f6ba-ecd9-81e9-fab4853f6c67/Placeholder.mill/1200x630wa.jpg',
+  },
+  {
+    id: 'nikke', name: '승리의 여신: 니케', studio: 'SHIFT UP · Level Infinite', genre: '슈팅 RPG', platform: '모바일 · PC',
+    art: 'violet', initial: 'N', source: 'https://apps.apple.com/kr/app/id1585915174', aliases: ['니케', 'NIKKE', '승리의여신'],
+    image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/e1/43/d9/e143d979-fc70-1319-9c21-d2762d9031c0/Placeholder.mill/1200x630wa.jpg',
   },
 ];
 

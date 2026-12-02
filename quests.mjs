@@ -100,6 +100,7 @@ export const catalogResets = {
   sa: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
   lineagem: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
   lineagew: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  nikke: { hour: 5, label: '매일 05:00 (이벤트 기간이 05:00 시작 기준)', verified: true, source: 'https://nikke.gg/september-24-patch-notes' },
   sena: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
 };
 
