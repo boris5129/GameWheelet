@@ -3,7 +3,7 @@ import { gameImagesCheckedDate, games } from './data.mjs';
 import { readRawState, readState, replaceState, resetState, updateState } from './storage.mjs';
 import { backupFileName, createBackup, parseBackup } from './backup.mjs';
 import { localDate, statuses, totals, validateEntry } from './domain.mjs';
-import { action, addPayment, checkinLink, checkinToggle, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, questProgressBar, resetNote, spending, summary } from './records.mjs';
+import { action, addPayment, gamesBySpend, checkinLink, checkinToggle, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, questProgressBar, resetNote, spending, summary } from './records.mjs';
 import { dailyChecks, deleteQuestCompletions, gameQuests, gameToday, questCheckedDate, questCompletionsOn, questProgress, setQuestDone, validPersonalQuest, validResetHour } from './quests.mjs';
 import { officialCheckout } from './store-products.mjs';
 import { budgetForm, budgetPanel, budgetPreviewText, deleteWishForm, spendingTabs, statsView, upcomingWishes, wishForm, wishlistView } from './planner.mjs';
@@ -134,12 +134,8 @@ function sources() {
 
 // Home shows up to five of the user's own games; the full catalog lives on the 게임 정보 page.
 const homeGameCount = 5;
-// Order: most money spent (net) first; ties keep the order the games were added.
 function homeGames(userGames, transactions) {
-  const spent = new Map(userGames.map(game => [game.id, totals(transactions, { gameId: game.id }).net]));
-  const shown = userGames.map((game, index) => ({ game, index }))
-    .sort((a, b) => spent.get(b.game.id) - spent.get(a.game.id) || a.index - b.index)
-    .slice(0, homeGameCount).map(item => item.game);
+  const shown = gamesBySpend(userGames, transactions).slice(0, homeGameCount);
   const browse = '<a class="button" href="#catalog">게임 둘러보기 <span aria-hidden="true">↗</span></a>';
   return `<section class="directory home-games" aria-labelledby="home-games-title">
     <div class="section-title"><h2 id="home-games-title">내 게임</h2><span>${userGames.length > homeGameCount ? `<a href="#library">전체 ${userGames.length}개 보기 ↗</a>` : `${userGames.length}개 게임`}</span></div>

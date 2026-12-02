@@ -66,9 +66,17 @@ export function personalQuestForm(game) {
     <label data-quest-day hidden>매월 시작일 (1~28일)<input type="number" name="day" min="1" max="28" value="1"></label>`, game.id);
 }
 
+// Most money spent (net) first; ties keep the order the games were added.
+export function gamesBySpend(userGames, transactions) {
+  const spent = new Map(userGames.map(game => [game.id, totals(transactions, { gameId: game.id }).net]));
+  return userGames.map((game, index) => ({ game, index }))
+    .sort((a, b) => spent.get(b.game.id) - spent.get(a.game.id) || a.index - b.index)
+    .map(item => item.game);
+}
+
 export function library(state) {
   return `<div class="page-heading"><h1>내 게임</h1>${action('game', '게임 추가')}</div>
-    ${state.userGames.length ? `<div class="record-grid">${state.userGames.map(game => `<article class="record-card library-card">
+    ${state.userGames.length ? `<div class="record-grid">${gamesBySpend(state.userGames, state.transactions).map(game => `<article class="record-card library-card">
       <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(gameToday(game)) ? '완료' : '미완료'}${gameCheckin(game) ? ` · 웹 출석 ${checkinDates(game).has(checkinToday(game)) ? '완료' : '미완료'}` : ''}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
       <div class="game-entry-shortcut">${addPayment(game.id)}${gameCheckin(game) ? checkinLink(gameCheckin(game), true) : ''}</div></article>`).join('')}</div>`
     : '<p class="empty">등록한 게임이 없습니다. 게임 추가에서 목록 선택 또는 직접 등록을 할 수 있습니다.</p>'}`;

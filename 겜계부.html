@@ -1309,9 +1309,17 @@ function personalQuestForm(game) {
     <label data-quest-day hidden>매월 시작일 (1~28일)<input type="number" name="day" min="1" max="28" value="1"></label>`, game.id);
 }
 
+// Most money spent (net) first; ties keep the order the games were added.
+function gamesBySpend(userGames, transactions) {
+  const spent = new Map(userGames.map(game => [game.id, totals(transactions, { gameId: game.id }).net]));
+  return userGames.map((game, index) => ({ game, index }))
+    .sort((a, b) => spent.get(b.game.id) - spent.get(a.game.id) || a.index - b.index)
+    .map(item => item.game);
+}
+
 function library(state) {
   return `<div class="page-heading"><h1>내 게임</h1>${action('game', '게임 추가')}</div>
-    ${state.userGames.length ? `<div class="record-grid">${state.userGames.map(game => `<article class="record-card library-card">
+    ${state.userGames.length ? `<div class="record-grid">${gamesBySpend(state.userGames, state.transactions).map(game => `<article class="record-card library-card">
       <a href="#my-game/${encodeURIComponent(game.id)}"><strong>${escape(gameName(game))}</strong><small>${escape(game.status)} · 오늘 일퀘 ${dailyChecks(game).has(gameToday(game)) ? '완료' : '미완료'}${gameCheckin(game) ? ` · 웹 출석 ${checkinDates(game).has(checkinToday(game)) ? '완료' : '미완료'}` : ''}</small><span>${money(totals(state.transactions, { gameId: game.id }).net)} 순지출 ↗</span></a>
       <div class="game-entry-shortcut">${addPayment(game.id)}${gameCheckin(game) ? checkinLink(gameCheckin(game), true) : ''}</div></article>`).join('')}</div>`
     : '<p class="empty">등록한 게임이 없습니다. 게임 추가에서 목록 선택 또는 직접 등록을 할 수 있습니다.</p>'}`;
@@ -1425,7 +1433,7 @@ function entryForm(state, gameId, entry, selectedDate) {
 }
 
 const deleteForm = entry => form('delete', `<p>‘${escape(entry.name)}’ 기록을 삭제하시겠습니까?</p>`, entry.id);
-return { escape, won, money, gameName, option, options, gameOptions, action, addPayment, checkinLink, checkinToggle, questProgressBar, resetNote, questControls, personalQuestForm, library, summary, entryList, spending, form, gameForm, gameRecords, deleteGameForm, entryProducts, entryForm, deleteForm };
+return { escape, won, money, gameName, option, options, gameOptions, action, addPayment, checkinLink, checkinToggle, questProgressBar, resetNote, questControls, personalQuestForm, gamesBySpend, library, summary, entryList, spending, form, gameForm, gameRecords, deleteGameForm, entryProducts, entryForm, deleteForm };
 })();
 
 modules["./calendar.mjs"] = (() => {
@@ -2016,7 +2024,7 @@ const { gameImagesCheckedDate, games } = modules["./data.mjs"];
 const { readRawState, readState, replaceState, resetState, updateState } = modules["./storage.mjs"];
 const { backupFileName, createBackup, parseBackup } = modules["./backup.mjs"];
 const { localDate, statuses, totals, validateEntry } = modules["./domain.mjs"];
-const { action, addPayment, checkinLink, checkinToggle, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, questProgressBar, resetNote, spending, summary } = modules["./records.mjs"];
+const { action, addPayment, gamesBySpend, checkinLink, checkinToggle, deleteForm, deleteGameForm, gameRecords, entryForm, entryList, entryProducts, escape, form, gameForm, gameName, library, money, option, personalQuestForm, questControls, questProgressBar, resetNote, spending, summary } = modules["./records.mjs"];
 const { dailyChecks, deleteQuestCompletions, gameQuests, gameToday, questCheckedDate, questCompletionsOn, questProgress, setQuestDone, validPersonalQuest, validResetHour } = modules["./quests.mjs"];
 const { officialCheckout } = modules["./store-products.mjs"];
 const { budgetForm, budgetPanel, budgetPreviewText, deleteWishForm, spendingTabs, statsView, upcomingWishes, wishForm, wishlistView } = modules["./planner.mjs"];
@@ -2147,12 +2155,8 @@ function sources() {
 
 // Home shows up to five of the user's own games; the full catalog lives on the 게임 정보 page.
 const homeGameCount = 5;
-// Order: most money spent (net) first; ties keep the order the games were added.
 function homeGames(userGames, transactions) {
-  const spent = new Map(userGames.map(game => [game.id, totals(transactions, { gameId: game.id }).net]));
-  const shown = userGames.map((game, index) => ({ game, index }))
-    .sort((a, b) => spent.get(b.game.id) - spent.get(a.game.id) || a.index - b.index)
-    .slice(0, homeGameCount).map(item => item.game);
+  const shown = gamesBySpend(userGames, transactions).slice(0, homeGameCount);
   const browse = '<a class="button" href="#catalog">게임 둘러보기 <span aria-hidden="true">↗</span></a>';
   return `<section class="directory home-games" aria-labelledby="home-games-title">
     <div class="section-title"><h2 id="home-games-title">내 게임</h2><span>${userGames.length > homeGameCount ? `<a href="#library">전체 ${userGames.length}개 보기 ↗</a>` : `${userGames.length}개 게임`}</span></div>
