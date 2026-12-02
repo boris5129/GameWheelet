@@ -1840,12 +1840,21 @@ function monthlySeries(entries, endMonth, count = 12) {
   });
 }
 
+// Average net spending per month, counting only months from the first recorded entry on,
+// so months before the user started logging don't pull the average down.
+function monthlyAverage(series, entries) {
+  const first = entries.reduce((min, entry) => !min || entry.date.slice(0, 7) < min ? entry.date.slice(0, 7) : min, '');
+  const counted = first ? series.filter(item => item.month >= first) : [];
+  const sum = counted.reduce((total, item) => total + item.net, 0);
+  return { average: counted.length ? Math.round(sum / counted.length) : 0, months: counted.length };
+}
+
 // Net spending per game, biggest first. Games with no spending are left out.
 function gameBreakdown(entries, userGames) {
   return userGames.map(game => ({ gameId: game.id, ...totals(entries, { gameId: game.id }) }))
     .filter(item => item.paid || item.refunded).sort((a, b) => b.net - a.net);
 }
-return { monthlySeries, gameBreakdown };
+return { monthlySeries, monthlyAverage, gameBreakdown };
 })();
 
 modules["./planner.mjs"] = (() => {
@@ -1853,7 +1862,7 @@ const { localDate, types } = modules["./domain.mjs"];
 const { action, escape, form, gameName, gameOptions, money, option, options } = modules["./records.mjs"];
 const { budgetPreview, budgetStatus, budgetWarnRatio, hasBudget } = modules["./budget.mjs"];
 const { daysUntil, dDay, plannedInMonth, sortWishlist, wishKinds } = modules["./wishlist.mjs"];
-const { gameBreakdown, monthlySeries } = modules["./stats.mjs"];
+const { gameBreakdown, monthlyAverage, monthlySeries } = modules["./stats.mjs"];
 
 const levelText = { ok: '여유', near: '주의', full: '도달', over: '초과' };
 const levelIcon = { ok: '●', near: '▲', full: '■', over: '✕' };
@@ -1931,6 +1940,7 @@ function statsView(state, filters) {
   const max = Math.max(1, ...series.map(item => item.net));
   const sum = series.reduce((total, item) => total + item.net, 0);
   const best = series.reduce((top, item) => item.net > top.net ? item : top, series[0]);
+  const { average, months: avgMonths } = monthlyAverage(series, entries);
   const periodEntries = entries.filter(entry => entry.date.slice(0, 7) >= series[0].month && entry.date.slice(0, 7) <= endMonth);
   const breakdown = gameBreakdown(periodEntries, state.userGames);
   const gameMax = Math.max(1, ...breakdown.map(item => item.net));
@@ -1939,7 +1949,7 @@ function statsView(state, filters) {
     <label>마지막 달<input type="month" data-ledger="month" value="${escape(filters.month)}"></label>
     <label>구매 유형<select data-ledger="type">${option('', '모든 유형', filters.type)}${options(types, filters.type)}</select></label>
     <button class="button secondary" data-reset-ledger>초기화</button></div>
-    <dl class="metrics"><div><dt>12개월 순지출</dt><dd>${money(sum)}</dd></div><div><dt>월 평균</dt><dd>${money(Math.round(sum / 12))}</dd></div>
+    <dl class="metrics"><div><dt>12개월 순지출</dt><dd>${money(sum)}</dd></div><div><dt>월 평균${avgMonths && avgMonths < 12 ? ` · ${avgMonths}개월` : ''}</dt><dd>${money(average)}</dd></div>
       <div><dt>가장 많이 쓴 달</dt><dd>${best.net > 0 ? `${Number(best.month.slice(5))}월 · ${money(best.net)}` : '—'}</dd></div></dl>
     <section class="chart-box" aria-labelledby="monthly-chart-title">
       <div class="section-title"><h2 id="monthly-chart-title">월별 순지출</h2><span>${range} · 결제 − 환불</span></div>

@@ -4,7 +4,7 @@ import { gameDay, gameQuests, gameToday, msUntilReset, questProgress, setQuestDo
 import { checkinToday } from '../checkin.mjs';
 import { budgetPreview, budgetStatus, parseBudgets, removeGameBudget, validBudgets } from '../budget.mjs';
 import { daysUntil, dDay, plannedInMonth, sortWishlist, validWishlist, wishError, wishFromFields } from '../wishlist.mjs';
-import { gameBreakdown, monthlySeries } from '../stats.mjs';
+import { gameBreakdown, monthlyAverage, monthlySeries } from '../stats.mjs';
 import { readState, replaceState } from '../storage.mjs';
 import { createBackup, parseBackup } from '../backup.mjs';
 
@@ -115,6 +115,15 @@ test('통계는 최근 12개월과 게임별 순지출을 계산한다', () => {
   const breakdown = gameBreakdown([...entries, pay('6', 'a', '2026-02-01', 1)], games);
   assert.deepEqual(breakdown.map(item => [item.gameId, item.net]), [['a', 8001], ['b', 8000]]);
   assert.deepEqual(gameBreakdown([pay('5', 'b', '2026-12-01', 2000)], games).map(item => item.gameId), ['b']);
+});
+
+test('월 평균은 첫 과금 기록 달부터 마지막 달까지로 나눈다', () => {
+  const recent = [pay('1', 'a', '2026-10-03', 6000), pay('2', 'a', '2026-12-01', 3000)];
+  assert.deepEqual(monthlyAverage(monthlySeries(recent, '2026-12'), recent), { average: 3000, months: 3 });
+  // 첫 기록이 12개월 범위보다 앞이면 12개월 전체로 나눈다.
+  const old = [pay('3', 'a', '2025-05-01', 1000), pay('4', 'a', '2026-12-01', 12000)];
+  assert.deepEqual(monthlyAverage(monthlySeries(old, '2026-12'), old), { average: 1000, months: 12 });
+  assert.deepEqual(monthlyAverage(monthlySeries([], '2026-12'), []), { average: 0, months: 0 });
 });
 
 test('예산과 위시리스트는 저장·백업·복원에 함께 들어가고 예전 기록도 그대로 읽는다', () => {
