@@ -100,6 +100,7 @@ const pcProducts = {
   aion2: appCharge('aion2', '1470173983'),
   sla: appCharge('sla', '1662742277'),
   sena: appCharge('sena', '6479595079'),
+  nikke: appCharge('nikke', '1585915174'),
   maple: [
     { id: 'maple-supply', name: '특별 보급 패스', type: '시즌패스', priceLabel: '49,800 넥슨캐시', reward: '아로나의 보급품 지원 해제', source: mapleUpdate,
       conditions: '2026-11-19~12-16 판매. 넥슨캐시로 구매하며 출석 횟수에 따라 보상을 수령합니다.' },

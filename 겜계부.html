@@ -687,7 +687,7 @@ const games = [
   {
     id: 'bluearchive', name: '블루 아카이브', studio: '넥슨', genre: '수집형 RPG', platform: '모바일 · PC',
     art: 'cyan', initial: 'B', source: 'https://bluearchive.nexon.com/', aliases: ['블아', '블루아카', 'Blue Archive'],
-    image: 'https://nxm-clw-cdn.dn.nexoncdn.co.kr/ba/events/2026/11/pandemonium_mk7nm1my/meta_en.png',
+    image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/95/37/80/9537806c-7756-3f22-3722-46fc3cfd6f18/Placeholder.mill/1200x630wa.jpg',
   },
   {
     id: 'sa', name: '서든어택', studio: '넥슨', genre: 'FPS', platform: 'PC',
@@ -718,6 +718,11 @@ const games = [
     id: 'sena', name: '세븐나이츠 리버스', studio: '넷마블', genre: '수집형 RPG', platform: '모바일 · PC',
     art: 'amber', initial: 'S', source: 'https://apps.apple.com/kr/app/id6479595079', aliases: ['세나', '세나 리버스', '세븐나이츠'],
     image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/c6/6b/01/c66b01ea-f6ba-ecd9-81e9-fab4853f6c67/Placeholder.mill/1200x630wa.jpg',
+  },
+  {
+    id: 'nikke', name: '승리의 여신: 니케', studio: 'SHIFT UP · Level Infinite', genre: '슈팅 RPG', platform: '모바일 · PC',
+    art: 'violet', initial: 'N', source: 'https://apps.apple.com/kr/app/id1585915174', aliases: ['니케', 'NIKKE', '승리의여신'],
+    image: 'https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/e1/43/d9/e143d979-fc70-1319-9c21-d2762d9031c0/Placeholder.mill/1200x630wa.jpg',
   },
 ];
 
@@ -828,6 +833,7 @@ const pcProducts = {
   aion2: appCharge('aion2', '1470173983'),
   sla: appCharge('sla', '1662742277'),
   sena: appCharge('sena', '6479595079'),
+  nikke: appCharge('nikke', '1585915174'),
   maple: [
     { id: 'maple-supply', name: '특별 보급 패스', type: '시즌패스', priceLabel: '49,800 넥슨캐시', reward: '아로나의 보급품 지원 해제', source: mapleUpdate,
       conditions: '2026-11-19~12-16 판매. 넥슨캐시로 구매하며 출석 횟수에 따라 보상을 수령합니다.' },
@@ -1066,6 +1072,7 @@ const catalogResets = {
   sa: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
   lineagem: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
   lineagew: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
+  nikke: { hour: 5, label: '매일 05:00 (이벤트 기간이 05:00 시작 기준)', verified: true, source: 'https://nikke.gg/september-24-patch-notes' },
   sena: { hour: 0, label: '자정 기준 (공식 시각 미확인)', verified: false },
 };
 
