@@ -1,0 +1,38 @@
+# main에 반영될 때마다 겜계부 앱 화면을 GitHub Pages(https://boris5129.github.io/GameWheelet/)로 배포합니다.
+# 앱 실행에 필요한 파일만 올리고, 개인 기록은 올라가지 않습니다(기록은 각 기기 브라우저에만 저장).
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect app files
+        run: |
+          mkdir _site
+          cp 겜계부.html index.html manifest.webmanifest sw.js _site/
+          cp -r pwa _site/pwa
+          rm -f _site/pwa/*.cjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
