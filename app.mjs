@@ -124,9 +124,31 @@ function directory(layout = 'cards') {
       : '<p class="empty" role="status">검색 조건에 맞는 게임이 없습니다.</p>'}
   </section>`;
 }
+const sourceLink = game => `<a href="${game.source}" target="_blank" rel="noopener noreferrer">${symbol(game)}<span>${game.name}</span><span aria-hidden="true">↗</span></a>`;
+const sourcesShown = 4;
 function sources() {
-  return `<aside class="source-panel">${title('공식 사이트')}${games.map(game =>
-    `<a href="${game.source}" target="_blank" rel="noopener noreferrer">${symbol(game)}<span>${game.name}</span><span aria-hidden="true">↗</span></a>`).join('')}</aside>`;
+  const rest = games.slice(sourcesShown);
+  return `<aside class="source-panel">${title('공식 사이트')}${games.slice(0, sourcesShown).map(sourceLink).join('')}
+    ${rest.length ? `<details class="source-more"><summary>더보기 (${rest.length}개)</summary>${rest.map(sourceLink).join('')}</details>` : ''}</aside>`;
+}
+
+// Home shows only a few of the user's own games; the full catalog lives on the 게임 정보 page.
+const homeGameCount = 4;
+function homeGames(userGames) {
+  const shown = userGames.slice(0, homeGameCount);
+  const browse = '<a class="button" href="#catalog">게임 둘러보기 <span aria-hidden="true">↗</span></a>';
+  return `<section class="directory home-games" aria-labelledby="home-games-title">
+    <div class="section-title"><h2 id="home-games-title">내 게임</h2><span>${userGames.length > homeGameCount ? `<a href="#library">전체 ${userGames.length}개 보기 ↗</a>` : `${userGames.length}개 게임`}</span></div>
+    ${shown.length ? `<div class="cards">${shown.map(game => {
+      const catalog = games.find(item => item.id === game.catalogId);
+      const art = catalog?.art || 'amber';
+      return `<a class="game ${art}" href="#my-game/${encodeURIComponent(game.id)}">
+      <span class="game-art" aria-hidden="true">${catalog ? gameImage(catalog) : ''}</span>
+      <span class="game-info">${symbol(catalog || { art, initial: escape((gameName(game) || '?').slice(0, 1)) })}<span><strong>${escape(gameName(game))}</strong><small>${escape(catalog?.genre || game.status || '')}</small></span></span>
+      <span class="arrow" aria-hidden="true">↗</span></a>`;
+    }).join('')}</div>` : '<p class="empty">아직 등록한 게임이 없습니다. 게임 둘러보기에서 즐기는 게임을 찾아 추가해 보세요.</p>'}
+    <div class="home-games-actions">${browse}</div>
+  </section>`;
 }
 
 function homeQuests(userGames, now) {
@@ -163,7 +185,7 @@ function home() {
     ${budgetPanel(state, localDate(now).slice(0, 7), true)}
     ${homeQuests(state.userGames, now)}
     ${upcomingWishes(state)}
-    ${directory()}<div class="lower-grid"><section>${title('최근 과금 기록')}${entryList(state, recent, false)}</section>${sources()}</div>`;
+    ${homeGames(state.userGames)}<div class="lower-grid"><section>${title('최근 과금 기록')}${entryList(state, recent, false)}</section>${sources()}</div>`;
 }
 
 function detail(id, personal, tab) {
@@ -617,7 +639,7 @@ main.addEventListener('change', event => {
 });
 search.addEventListener('input', () => {
   filter = 'all';
-  if (!['', '#home', '#catalog'].includes(location.hash)) location.hash = 'catalog';
+  if (location.hash !== '#catalog') location.hash = 'catalog';
   render();
 });
 window.addEventListener('hashchange', () => {
