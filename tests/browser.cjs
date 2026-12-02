@@ -23,7 +23,7 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
       await image.decode();
       return image.naturalWidth > 0;
     }));
-    assert.equal(await page.locator('.cards .game').count(), 9);
+    assert.equal(await page.locator('.cards .game').count(), 19);
     assert.match(await page.locator('.wallet').innerText(), /₩0/);
     const menu = page.getByRole('navigation');
     const dialog = page.getByRole('dialog');
@@ -36,6 +36,10 @@ test('게임과 과금 기록을 등록하고 수정·환불·삭제하며 로�
       await dialog.getByLabel('거래 구분').selectOption(kind);
       await save();
     };
+    await page.getByRole('searchbox').fill('넥슨');
+    assert.equal(await page.locator('.cards .game').count(), 0);
+    await page.getByRole('searchbox').fill('던파');
+    assert.equal(await page.locator('.cards .game').count(), 1);
     await page.getByRole('searchbox').fill('스타레일');
     assert.equal(await page.locator('.game').count(), 1);
     await page.getByRole('link', { name: /붕괴: 스타레일.*턴제/ }).click();

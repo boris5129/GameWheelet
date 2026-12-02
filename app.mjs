@@ -99,7 +99,7 @@ warning.addEventListener('click', event => {
 
 const title = (name, note = '') => `<div class="section-title"><h2>${name}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 const symbol = game => `<span class="symbol ${game.art}" aria-hidden="true">${game.initial}</span>`;
-const gameImage = (game, loading = 'lazy') => `<img src="${escape(game.image)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer">`;
+const gameImage = (game, loading = 'lazy') => !game.image ? '' : `<img src="${escape(game.image)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer">`;
 const hero = `<section class="hero hybrid amber"><div class="hero-copy">
   <span class="eyebrow">GAME WALLET</span><h1>게임을 즐기는<br>나만의 플레이북</h1>
   <p>즐겨 하는 게임을 모아 보고, 내 게임의 지출을 기록하세요.</p>
@@ -109,7 +109,7 @@ const hero = `<section class="hero hybrid amber"><div class="hero-copy">
 function matchingGames() {
   const query = search.value.trim().toLocaleLowerCase('ko-KR').replace(/\s+/g, '');
   return games.filter(game => (filter === 'all' || game.genre === filter)
-    && [game.name, game.genre, game.studio, ...(game.aliases || [])].some(value => value.toLocaleLowerCase('ko-KR').replace(/\s+/g, '').includes(query)));
+    && [game.name, game.genre, ...(game.aliases || [])].some(value => value.toLocaleLowerCase('ko-KR').replace(/\s+/g, '').includes(query)));
 }
 function directory(layout = 'cards') {
   const matches = matchingGames();
