@@ -50,6 +50,20 @@ small{display:block;color:var(--sub);font-size:11px;margin-top:3px}
 .header-note{color:var(--sub);font-size:12px}
 .theme-toggle{flex:none;display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--line);border-radius:2px;background:var(--panel);color:var(--accent);font-size:17px}
 .theme-toggle:hover{border-color:var(--accent)}
+.account-button{flex:none;display:flex;align-items:center;gap:6px;max-width:180px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:2px;background:var(--panel);color:var(--ink);font-size:12px;cursor:pointer}
+.account-button:hover{border-color:var(--accent)}
+.account-button [data-account-label]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--sub)}
+.account-button[data-status=saved] .account-dot{background:var(--done)}
+.account-button:is([data-status=saving],[data-status=loading]) .account-dot{background:var(--accent)}
+.account-button[data-status=failed] .account-dot{background:var(--price)}
+.account-sub{margin:0;color:var(--sub);font-size:12px;line-height:1.5}
+.account-notice{margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:2px;background:var(--tint);font-size:12px}
+.account-google{width:100%}
+.account-or{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:11px}
+.account-or::before,.account-or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.account-choices{margin:0;padding-left:18px;font-size:13px;line-height:1.7}
+.link-button{justify-self:center;border:0;background:none;color:var(--accent);font-size:12px;text-decoration:underline;cursor:pointer}
 .subnav{display:flex;align-items:stretch;justify-content:space-between;gap:12px;height:38px;background:var(--nav);box-shadow:0 0 3px #00000066;border-radius:1px}
 [data-theme=light] .subnav{width:100%;max-width:none;box-shadow:none;border-radius:0;padding-inline:max(24px,calc((100% - 1180px)/2))}
 .modes{display:flex;align-items:stretch;overflow-x:auto;scrollbar-width:none}
