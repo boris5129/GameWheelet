@@ -2,7 +2,7 @@ import { localDate, types } from './domain.mjs';
 import { action, escape, form, gameName, gameOptions, money, option, options } from './records.mjs';
 import { budgetPreview, budgetStatus, budgetWarnRatio, hasBudget } from './budget.mjs';
 import { daysUntil, dDay, plannedInMonth, sortWishlist, wishKinds } from './wishlist.mjs';
-import { gameBreakdown, monthlySeries } from './stats.mjs';
+import { gameBreakdown, monthlyAverage, monthlySeries } from './stats.mjs';
 
 const levelText = { ok: '여유', near: '주의', full: '도달', over: '초과' };
 const levelIcon = { ok: '●', near: '▲', full: '■', over: '✕' };
@@ -80,6 +80,7 @@ export function statsView(state, filters) {
   const max = Math.max(1, ...series.map(item => item.net));
   const sum = series.reduce((total, item) => total + item.net, 0);
   const best = series.reduce((top, item) => item.net > top.net ? item : top, series[0]);
+  const { average, months: avgMonths } = monthlyAverage(series, entries);
   const periodEntries = entries.filter(entry => entry.date.slice(0, 7) >= series[0].month && entry.date.slice(0, 7) <= endMonth);
   const breakdown = gameBreakdown(periodEntries, state.userGames);
   const gameMax = Math.max(1, ...breakdown.map(item => item.net));
@@ -88,7 +89,7 @@ export function statsView(state, filters) {
     <label>마지막 달<input type="month" data-ledger="month" value="${escape(filters.month)}"></label>
     <label>구매 유형<select data-ledger="type">${option('', '모든 유형', filters.type)}${options(types, filters.type)}</select></label>
     <button class="button secondary" data-reset-ledger>초기화</button></div>
-    <dl class="metrics"><div><dt>12개월 순지출</dt><dd>${money(sum)}</dd></div><div><dt>월 평균</dt><dd>${money(Math.round(sum / 12))}</dd></div>
+    <dl class="metrics"><div><dt>12개월 순지출</dt><dd>${money(sum)}</dd></div><div><dt>월 평균${avgMonths && avgMonths < 12 ? ` · ${avgMonths}개월` : ''}</dt><dd>${money(average)}</dd></div>
       <div><dt>가장 많이 쓴 달</dt><dd>${best.net > 0 ? `${Number(best.month.slice(5))}월 · ${money(best.net)}` : '—'}</dd></div></dl>
     <section class="chart-box" aria-labelledby="monthly-chart-title">
       <div class="section-title"><h2 id="monthly-chart-title">월별 순지출</h2><span>${range} · 결제 − 환불</span></div>
