@@ -1,0 +1,18 @@
+{
+  "name": "겜계부 · Game Wallet",
+  "short_name": "겜계부",
+  "description": "내 게임 지출과 퀘스트를 기록하는 개인 가계부",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./겜계부.html#home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#171a21",
+  "theme_color": "#171a21",
+  "icons": [
+    { "src": "pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "pwa/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

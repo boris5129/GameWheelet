@@ -4,13 +4,14 @@
 
 | 파일 | 역할 |
 | --- | --- |
-| 겜계부.html, styles.css | 공통 셸, 디자인 레이아웃, 반응형 규칙 |
+| templates/app.html, styles.css | 공통 셸 원본, 디자인 레이아웃, 반응형 규칙 |
+| 겜계부.html | 빌드 결과물. CSS·스크립트·배너 그림을 모두 넣은 단독 실행 파일 |
 | app.mjs | 화면 전환과 검색·필터·입력 이벤트 |
 | data.mjs | 초기 게임 카탈로그와 공식 사이트 후보 |
 | domain.mjs, storage.mjs | 순지출·검증 및 버전 2 로컬 저장소 |
 | product-domain.mjs | 기존 브라우저에 저장된 사용자 상품 확인 |
 | store-products.mjs, quests.mjs | 확인한 상점 상품 목록 및 게임별 퀘스트 주기 계산 |
-| build-browser.mjs, app.browser.js | ES 모듈을 HTML 직접 실행용 클래식 스크립트로 빌드 |
+| build-browser.mjs, app.browser.js | ES 모듈을 클래식 스크립트로 묶고, 템플릿에 CSS·스크립트·그림을 넣어 겜계부.html 생성 |
 | records.mjs, calendar.mjs | 개인 기록·양식, 거래 기반 월간 캘린더 |
 | tests/domain.mjs | 거래 및 월간 캘린더 계산 검사 |
 | assets/worlds.webp | 시안용 오리지널 일러스트 |

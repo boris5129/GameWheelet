@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#171a21">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="겜계부">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>
+// 홈 화면 추가(앱처럼 설치): https 주소로 열었을 때만 앱 정보와 오프라인 지원을 켭니다.
+// HTML 파일을 직접 열면(file://) 아무것도 하지 않아 지금처럼 파일 하나로 실행됩니다.
+(function () {
+  if (!/^https?:$/.test(location.protocol)) return;
+  var links = [['manifest', 'manifest.webmanifest'], ['icon', 'pwa/icon-192.png'], ['apple-touch-icon', 'pwa/apple-touch-icon.png']];
+  links.forEach(function (item) {
+    var link = document.createElement('link');
+    link.rel = item[0];
+    link.href = item[1];
+    document.head.appendChild(link);
+  });
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+})();
+</script>
+<title>겜계부 · Game Wallet</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.browser.js"></script>
+</head>
+<body>
+<header class="site">
+<div class="shell top">
+<a class="brand" href="#home"><span class="mark" aria-hidden="true">G</span><span>Game<span class="accent">Wallet</span><small>겜계부</small></span></a>
+<div class="header-tools">
+<span class="header-note">내 게임 지출 장부 · 기록은 이 브라우저에만 저장</span>
+<button type="button" class="theme-toggle" id="theme-toggle" aria-label="화이트 모드로 전환" title="화이트 모드로 전환">☀</button>
+</div>
+</div>
+<div class="shell subnav">
+<nav class="modes" aria-label="주요 메뉴">
+<a href="#home">홈</a><a href="#library">내 게임</a><a href="#catalog">게임 정보</a><a href="#spending">과금 관리</a><a href="#calendar">캘린더</a>
+</nav>
+<label class="search"><input type="search" placeholder="게임 검색" aria-label="게임 검색"><span aria-hidden="true">⌕</span></label>
+</div>
+</header>
+<p class="shell storage-warning" id="storage-warning" role="alert" hidden></p>
+<main class="shell" id="main"></main>
+<footer class="shell footer"><span>겜계부 / Game Wallet</span><div class="backup-tools"><span>개인 기록은 이 브라우저에 저장됩니다</span>
+<button type="button" class="button secondary" data-backup-export>백업 내보내기</button><button type="button" class="button secondary" data-backup-import>백업 가져오기</button>
+<input type="file" accept="application/json,.json" data-backup-file hidden aria-label="백업 파일 선택"></div></footer>
+<dialog aria-labelledby="dialog-title"></dialog>
+</body>
+</html>
