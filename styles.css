@@ -526,3 +526,5 @@ footer{margin-top:10px;border-top:1px solid var(--line);padding:14px 0 24px;disp
   .month-value{font-size:10px}
   .game-chart li{grid-template-columns:minmax(60px,100px) minmax(0,1fr) auto;gap:6px}
 }
+
+.entry-list .entry-product{display:block;font-size:13px;margin-top:2px}

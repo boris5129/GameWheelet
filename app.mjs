@@ -174,7 +174,7 @@ function homeQuests(userGames, now) {
 function home() {
   const now = new Date();
   const { paid, refunded, net } = totals(state.transactions, { month: localDate(now).slice(0, 7) });
-  const recent = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
+  const recent = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   return `<div class="hero-grid">${hero}
     <aside class="wallet" aria-label="이번 달 과금 요약">
       <div class="wallet-head">이달의 겜계부</div><span class="muted">이번 달 순지출</span><strong class="amount">${money(net)}</strong>
