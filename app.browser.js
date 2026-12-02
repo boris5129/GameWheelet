@@ -1431,7 +1431,6 @@ const search = document.querySelector('input[type=search]');
 const dialog = document.querySelector('dialog');
 const warning = document.querySelector('#storage-warning');
 const themeToggle = document.querySelector('#theme-toggle');
-const systemTheme = matchMedia('(prefers-color-scheme: light)');
 const themeKey = 'game-wallet-theme';
 let preferredTheme;
 try {
@@ -1439,7 +1438,7 @@ try {
 } catch {}
 
 function applyTheme() {
-  const theme = ['light', 'dark'].includes(preferredTheme) ? preferredTheme : systemTheme.matches ? 'light' : 'dark';
+  const theme = ['light', 'dark'].includes(preferredTheme) ? preferredTheme : 'light';
   document.documentElement.dataset.theme = theme;
   const next = theme === 'light' ? '다크 모드로 전환' : '화이트 모드로 전환';
   themeToggle.textContent = theme === 'light' ? '☾' : '☀';
@@ -1454,7 +1453,6 @@ themeToggle.addEventListener('click', () => {
     localStorage.setItem(themeKey, preferredTheme);
   } catch {}
 });
-systemTheme.addEventListener('change', applyTheme);
 applyTheme();
 const filters = { gameId: '', month: '', type: '' };
 const questMonths = new Map();

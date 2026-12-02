@@ -1,6 +1,6 @@
 // 겜계부 오프라인 지원. 주소(https)로 열었을 때만 등록됩니다. HTML 파일을 직접 열 때는 쓰이지 않습니다.
 // 화면 파일을 바꾸면 VERSION을 올려 예전 캐시를 지웁니다.
-const VERSION = 'gyegyebu-v1';
+const VERSION = 'gyegyebu-v2';
 const SHELL = ['./겜계부.html', './manifest.webmanifest', './pwa/icon-192.png', './pwa/icon-512.png', './pwa/icon-maskable-512.png', './pwa/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
