@@ -99,8 +99,8 @@ warning.addEventListener('click', event => {
 
 const title = (name, note = '') => `<div class="section-title"><h2>${name}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 const symbol = game => `<span class="symbol ${game.art}" aria-hidden="true">${game.initial}</span>`;
-// imagePosition keeps the important part of an official banner visible when the card crops it.
-const gameImage = (game, loading = 'lazy') => !game.image ? '' : `<img src="${escape(game.image)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer"${game.imagePosition ? ` style="object-position:${escape(game.imagePosition)}"` : ''}>`;
+// Cards show the whole official picture (scaled down, never cropped) over a blurred copy of itself, like the detail banner.
+const gameImage = (game, loading = 'lazy') => !game.image ? '' : ['art-fill', 'art-main'].map(name => `<img class="${name}" src="${escape(game.image)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer">`).join('');
 // The detail banner shows the whole official picture (scaled down, never cropped) over a blurred copy of itself.
 const detailImage = game => !game.image ? '' : `<img class="art-fill" src="${escape(game.image)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer"><img class="art-main" src="${escape(game.image)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer">`;
 const hero = `<section class="hero hybrid amber"><div class="hero-copy">

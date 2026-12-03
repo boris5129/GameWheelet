@@ -48,7 +48,6 @@ const games = [
     id: 'hsr', name: '붕괴: 스타레일', studio: 'HoYoverse', genre: '턴제 RPG', platform: 'PC · 모바일 · PS5',
     art: 'amber', initial: 'H', source: 'https://hsr.hoyoverse.com/ko-kr/',
     image: 'https://fastcdn.hoyoverse.com/mi18n/hkrpg_global/m20261014hy1hr30em8/upload/5e56a16a7bbb7588d913b434435c8c1a_5308258520165131400.png',
-    imagePosition: '50% 5%',
   },
   {
     id: 'nte', name: '이환', studio: 'Hotta Studio', genre: '도시 오픈월드', platform: 'PC · 모바일 · PS5',
@@ -65,13 +64,11 @@ const games = [
     id: 'ww', name: '명조:워더링 웨이브', studio: 'KURO GAMES', genre: '오픈월드 RPG', platform: 'PC · 모바일 · PS5',
     art: 'cyan', initial: 'W', source: 'https://wutheringwaves.kurogames.com/kr/main',
     image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3513350/07794ba537c2496a4ec8e060fedcd5afa56c6ac0/page_bg_raw.jpg?t=1794439536', imageSource: 'https://store.steampowered.com/app/3513350/',
-    imagePosition: '60% 40%',
   },
   {
     id: 'zzz', name: '젠레스 존 제로', studio: 'HoYoverse', genre: '액션 RPG', platform: 'PC · 모바일 · 콘솔',
     art: 'violet', initial: 'Z', source: 'https://zenless.hoyoverse.com/ko-kr/main',
     image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4162040/3df88f9c300cc1f74b607f63503086ca712ff9bd/ss_3df88f9c300cc1f74b607f63503086ca712ff9bd.1920x1080.jpg?t=1796162924', imageSource: 'https://store.steampowered.com/app/4162040/',
-    imagePosition: '50% 40%',
   },
   {
     id: 'maple', name: '메이플스토리', studio: '넥슨', genre: 'MMORPG', platform: 'PC',
@@ -97,7 +94,6 @@ const games = [
     id: 'dnf', name: '던전앤파이터', studio: '넥슨', genre: '액션 RPG', platform: 'PC',
     art: 'amber', initial: 'D', source: 'https://df.nexon.com/', aliases: ['던파', 'DNF', '던전 앤 파이터'],
     image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/495910/library_hero.jpg', imageSource: 'https://store.steampowered.com/app/495910/',
-    imagePosition: '50% 20%',
   },
   {
     id: 'mabinogi', name: '마비노기', studio: '넥슨', genre: 'MMORPG', platform: 'PC',
@@ -108,19 +104,16 @@ const games = [
     id: 'mabimo', name: '마비노기 모바일', studio: '넥슨', genre: 'MMORPG', platform: '모바일 · PC',
     art: 'cyan', initial: 'M', source: 'https://apps.apple.com/kr/app/id1441742921', aliases: ['마비모', '마비노기M'],
     image: 'https://lwi.nexon.com/m_mabinogim/global/en/main/meta.jpg', imageSource: 'https://mabinogimobile.nexon.com/',
-    imagePosition: '60% 30%',
   },
   {
     id: 'bluearchive', name: '블루 아카이브', studio: '넥슨', genre: '수집형 RPG', platform: '모바일 · PC',
     art: 'cyan', initial: 'B', source: 'https://bluearchive.nexon.com/', aliases: ['블아', '블루아카', 'Blue Archive'],
     image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3557620/library_hero.jpg', imageSource: 'https://store.steampowered.com/app/3557620/Blue_Archive/',
-    imagePosition: '75% 50%',
   },
   {
     id: 'sa', name: '서든어택', studio: '넥슨', genre: 'FPS', platform: 'PC',
     art: 'violet', initial: 'S', source: 'https://sa.nexon.com/', aliases: ['서든', 'Sudden Attack'],
     image: 'https://img.sa.nexon.com/images/common/sns2.jpg',
-    imagePosition: '50% 20%',
   },
   {
     id: 'lineagem', name: '리니지M', studio: 'NC', genre: 'MMORPG', platform: '모바일 · PC',
@@ -141,19 +134,16 @@ const games = [
     id: 'sla', name: '나 혼자만 레벨업:어라이즈', studio: '넷마블', genre: '액션 RPG', platform: '모바일 · PC',
     art: 'violet', initial: 'S', source: 'https://apps.apple.com/kr/app/id1662742277', aliases: ['나혼렙', '나혼자만레벨업', 'Solo Leveling'],
     image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2373990/library_hero.jpg', imageSource: 'https://store.steampowered.com/app/2373990/',
-    imagePosition: '70% 40%',
   },
   {
     id: 'sena', name: '세븐나이츠 리버스', studio: '넷마블', genre: '수집형 RPG', platform: '모바일 · PC',
     art: 'amber', initial: 'S', source: 'https://apps.apple.com/kr/app/id6479595079', aliases: ['세나', '세나 리버스', '세븐나이츠'],
     image: 'https://sgimage.netmarble.com/mobile/game/tskgb/brand/v2/img/cdae012f220e.jpg', imageSource: 'https://sena.netmarble.com/ko',
-    imagePosition: '50% 25%',
   },
   {
     id: 'nikke', name: '승리의 여신: 니케', studio: 'SHIFT UP · Level Infinite', genre: '슈팅 RPG', platform: '모바일 · PC',
     art: 'violet', initial: 'N', source: 'https://apps.apple.com/kr/app/id1585915174', aliases: ['니케', 'NIKKE', '승리의여신'],
     image: 'https://nikke-kr.com/pc/ossweb-img/og_image.jpg', imageSource: 'https://nikke-kr.com/',
-    imagePosition: '50% 30%',
   },
   {
     id: 'silver-palace', name: '실버 팰리스', studio: 'Elementa', genre: '오픈월드 액션 RPG · 출시 예정 (2026-12-14)', platform: 'PC · 모바일 · PS5',
@@ -1552,8 +1542,8 @@ warning.addEventListener('click', event => {
 
 const title = (name, note = '') => `<div class="section-title"><h2>${name}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 const symbol = game => `<span class="symbol ${game.art}" aria-hidden="true">${game.initial}</span>`;
-// imagePosition keeps the important part of an official banner visible when the card crops it.
-const gameImage = (game, loading = 'lazy') => !game.image ? '' : `<img src="${escape(game.image)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer"${game.imagePosition ? ` style="object-position:${escape(game.imagePosition)}"` : ''}>`;
+// Cards show the whole official picture (scaled down, never cropped) over a blurred copy of itself, like the detail banner.
+const gameImage = (game, loading = 'lazy') => !game.image ? '' : ['art-fill', 'art-main'].map(name => `<img class="${name}" src="${escape(game.image)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer">`).join('');
 // The detail banner shows the whole official picture (scaled down, never cropped) over a blurred copy of itself.
 const detailImage = game => !game.image ? '' : `<img class="art-fill" src="${escape(game.image)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer"><img class="art-main" src="${escape(game.image)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer">`;
 const hero = `<section class="hero hybrid amber"><div class="hero-copy">
