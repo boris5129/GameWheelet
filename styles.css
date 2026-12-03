@@ -436,7 +436,9 @@ footer{margin-top:10px;border-top:1px solid var(--line);padding:14px 0 24px;disp
 .quest-row [data-quest]::before{width:18px;height:18px;font-size:13px;font-weight:900;transition:background .15s,border-color .15s}
 .quest-row [aria-pressed=true]{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--done) 55%,transparent)}
 .quest-status{min-height:1.4em;margin-top:8px;color:var(--done);font-size:13px;font-weight:700}
-.done-badge{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:2px;background:var(--done);color:var(--panel);font-size:11px;vertical-align:1px}
+/* .record-card span sets block/margin/price colour; reset it for the badge and the mini progress fill. */
+.done-badge,.record-card .done-badge{display:inline-block;margin:0 0 0 8px;padding:2px 8px;border-radius:999px;background:var(--done);color:var(--panel);font-size:11px;font-weight:800;line-height:1.5;vertical-align:2px;white-space:nowrap}
+.record-card .quest-progress-track>span{margin-top:0}
 .home-quest-card.complete{border-color:var(--done)}
 @media (prefers-reduced-motion:no-preference){
   .quest-row .just-checked::before{animation:quest-pop .42s cubic-bezier(.3,1.6,.5,1)}

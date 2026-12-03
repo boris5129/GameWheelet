@@ -163,7 +163,7 @@ function homeQuests(userGames, now) {
       const weekly = gameQuests(game, now).filter(quest => quest.cycle === 'weekly');
       const weeklyDone = weekly.filter(quest => game.questChecks?.[quest.id] === quest.period).length;
       return `<a class="record-card home-quest-card${progress.complete ? ' complete' : ''}" href="#my-game/${encodeURIComponent(game.id)}/quests">
-        <h3>${escape(gameName(game))}${progress.complete ? ' <span class="done-badge">✓ 모두 완료</span>' : ''}</h3>
+        <h3>${escape(gameName(game))}${progress.complete ? ` <span class="done-badge">✓ ${!gameCheckin(game) || checkedIn ? '모두 완료' : '퀘스트 완료'}</span>` : ''}</h3>
         ${progress.total ? `<div class="quest-progress-track mini" aria-hidden="true"><span style="width:${Math.round(progress.done / progress.total * 100)}%"></span></div>` : ''}
         <dl><div><dt>오늘 일퀘</dt><dd class="${dailyDone ? 'accent' : ''}">${dailyDone ? '완료' : '미완료'}</dd></div>
         ${gameCheckin(game) ? `<div><dt>웹 출석</dt><dd class="${checkedIn ? 'accent' : ''}">${checkedIn ? '완료' : '미완료'}</dd></div>` : ''}

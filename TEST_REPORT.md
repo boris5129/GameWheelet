@@ -1,5 +1,9 @@
 # 검증 결과
 
+## 2026년 12월 3일 Linux 클라우드 · 홈 퀘스트 완료 배지
+
+- `node --test tests/domain.mjs tests/planner.mjs tests/browser.cjs` 26개 통과. 1280px·390px 다크·화이트 스크린샷으로 배지와 미니 진행 막대가 보이는 것을 확인했습니다. Windows 실행 확인은 하지 않았습니다.
+
 ## 2026년 12월 2일 Linux 클라우드 · 월 평균 기준 변경
 
 - `node --test tests/domain.mjs tests/planner.mjs tests/browser.cjs` 26개 통과. 첫 기록이 범위 안(3개월로 나눔)·범위 앞(12개월로 나눔)·기록 없음(0원) 경우를 확인했습니다. Windows 실행 확인은 하지 않았습니다.
