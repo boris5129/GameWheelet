@@ -1554,6 +1554,8 @@ const title = (name, note = '') => `<div class="section-title"><h2>${name}</h2>$
 const symbol = game => `<span class="symbol ${game.art}" aria-hidden="true">${game.initial}</span>`;
 // imagePosition keeps the important part of an official banner visible when the card crops it.
 const gameImage = (game, loading = 'lazy') => !game.image ? '' : `<img src="${escape(game.image)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer"${game.imagePosition ? ` style="object-position:${escape(game.imagePosition)}"` : ''}>`;
+// The detail banner shows the whole official picture (scaled down, never cropped) over a blurred copy of itself.
+const detailImage = game => !game.image ? '' : `<img class="art-fill" src="${escape(game.image)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer"><img class="art-main" src="${escape(game.image)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer">`;
 const hero = `<section class="hero hybrid amber"><div class="hero-copy">
   <span class="eyebrow">GAME WALLET</span><h1>게임을 즐기는<br>나만의 플레이북</h1>
   <p>즐겨 하는 게임을 모아 보고, 내 게임의 지출을 기록하세요.</p>
@@ -1654,7 +1656,7 @@ function detail(id, personal, tab) {
   return `${personal && state.userGames.length > 1 ? `<div class="game-tabs" role="group" aria-label="내 게임 전환">${state.userGames.map(game =>
     `<a class="button secondary" href="#my-game/${encodeURIComponent(game.id)}/${activityTab}" ${game.id === record.id ? 'aria-current="true"' : ''}>${escape(gameName(game))}</a>`).join('')}</div>` : ''}
     <section class="hero detail-hero ${catalog?.art || 'cyan'}">
-    ${catalog ? `<div class="detail-art" aria-hidden="true">${gameImage(catalog, 'eager')}</div>` : ''}
+    ${catalog ? `<div class="detail-art" aria-hidden="true">${detailImage(catalog)}</div>` : ''}
     <div class="hero-copy">
     <span class="eyebrow">${escape(record?.status || '게임 정보')}</span><h1>${escape(name)}</h1>
     ${catalog ? `<p>${catalog.studio} · ${catalog.genre} · ${catalog.platform}</p>
