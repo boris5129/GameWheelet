@@ -2,6 +2,7 @@ import { localDate, totals } from './domain.mjs';
 import { entryList, escape, gameName, money } from './records.mjs';
 import { dailyChecks, gameQuests, gameToday } from './quests.mjs';
 import { checkinDates } from './checkin.mjs';
+import { scheduledPayments } from './subscriptions.mjs';
 
 export function shiftMonth(month, offset) {
   const [year, number] = month.split('-').map(Number);
@@ -17,13 +18,15 @@ export function calendarDays(month) {
   };
 }
 
-export function dailyQuestCalendar(game, month, entries) {
+export function dailyQuestCalendar(game, month, entries, state) {
   const today = gameToday(game);
   const current = today.slice(0, 7);
   const { blanks, days } = calendarDays(month);
   const completed = dailyChecks(game);
   const checkins = checkinDates(game);
   const spending = calendarStats(entries, month, game.id).days;
+  const realToday = localDate();
+  const scheduled = state ? scheduledPayments(state, month + '-01', days.at(-1), realToday, game.id) : new Map();
   const completions = new Map();
   for (const item of game.questHistory || []) {
     if (!item.date.startsWith(month + '-')) continue;
@@ -47,12 +50,16 @@ export function dailyQuestCalendar(game, month, entries) {
         const labels = [...(daily ? ['일퀘 완료'] : []), ...(checkins.has(day) ? ['웹 출석 완료'] : []), ...(completions.get(day) || [])];
         const paid = spending.get(day)?.paid;
         const payment = paid ? money(paid) + ' 과금' : '';
-        const description = [day, daily ? '' : '일퀘 미완료', ...labels, payment].filter(Boolean).join(', ');
+        const due = scheduled.get(day) || [];
+        const left = Math.round((Date.parse(day) - Date.parse(realToday)) / 86400000);
+        const upcoming = due.length ? `정기 결제 ${left === 0 ? 'D-Day' : 'D-' + left} · ${money(due.reduce((sum, item) => sum + item.amount, 0))}` : '';
+        const description = [day, daily ? '' : '일퀘 미완료', ...labels, payment, upcoming].filter(Boolean).join(', ');
         return `<button class="calendar-day${labels.length || paid ? ' has-entry' : ''}" data-quest-date="${day}" data-id="${escape(game.id)}"
           aria-label="${escape(description)}" ${labels.length ? 'aria-haspopup="dialog"' : 'disabled'} ${day === today ? 'aria-current="date"' : ''}>
           <strong>${Number(day.slice(8))}</strong>
           ${labels.map(text => `<small class="quest-day-label">${escape(text)}</small>`).join('')}
-          ${payment ? `<small class="quest-day-payment">${payment}</small>` : ''}</button>`;
+          ${payment ? `<small class="quest-day-payment">${payment}</small>` : ''}
+          ${upcoming ? `<small class="quest-day-due">${escape(upcoming)}</small>` : ''}</button>`;
       }).join('')}
     </div>
     ${checkedQuests.length ? `<div class="directory"><h3>현재 회차에서 완료한 퀘스트</h3>

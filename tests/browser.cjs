@@ -435,6 +435,16 @@ test('정기 결제를 등록하면 결제 3일 전부터 알림을 띄우고 �
     await alert.getByText(/3일 남음/).waitFor();
     await alert.getByText(/결제되면 전체 예산의 99%/).waitFor();
     await page.locator('.budget-panel').getByText(/정기 결제 예정 ₩9,900/).waitFor();
+    // 게임 퀘스트·일퀘 달력 화면에서는 등록 버튼 없이 남은 기간만 보여 준다.
+    await page.goto(baseURL + '#my-game/g/quests');
+    const strip = page.locator('.game-subscriptions');
+    await strip.getByText('D-3').waitFor();
+    await strip.getByText(/3일 남음/).waitFor();
+    assert.equal(await strip.getByRole('button').count(), 0);
+    await page.goto(baseURL + '#my-game/g/quest-calendar');
+    await page.locator('.quest-day-due').getByText('정기 결제 D-3 · ₩9,900').waitFor();
+    await strip.getByText('D-3').waitFor();
+    await page.goto(baseURL + '#home');
 
     await page.clock.setSystemTime(new Date('2026-12-09T08:00:00'));
     await page.reload();

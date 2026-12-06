@@ -90,3 +90,18 @@ export function subscriptionForm(state, item, gameId, today) {
 
 export const deleteSubscriptionForm = item => form('delete-subscription', `<p>‘${escape(item.name)}’ 정기 결제를 삭제하시겠습니까?</p>
   <p class="muted">앞으로의 자동 기록과 알림만 멈춥니다. 이미 과금 기록에 들어간 결제는 그대로 남아요.</p>`, item.id);
+
+// 게임 상세(퀘스트·일퀘 달력)에서 이 게임의 정기 결제까지 남은 날만 보여 줍니다. 등록·수정은 과금 관리에서 합니다.
+export function gameSubscriptionStrip(state, gameId, today) {
+  const list = (state.subscriptions || []).filter(item => item.gameId === gameId)
+    .map(item => ({ item, next: nextDueDate(item, today) })).filter(({ next }) => next)
+    .sort((a, b) => a.next.localeCompare(b.next));
+  if (!list.length) return '';
+  return `<section class="game-subscriptions" aria-label="정기 결제 남은 기간">
+    <strong>정기 결제</strong>
+    <ul>${list.map(({ item, next }) => {
+      const days = daysLeft(next, today);
+      return `<li class="${days <= subscriptionAlertDays ? 'soon' : ''}"><span class="wish-dday">${dLabel(days)}</span>
+        <span>${escape(item.name)}<small>${days === 0 ? '오늘 결제' : `${days}일 남음 · ${shortDate(next)}`} · ${money(item.amount)}</small></span></li>`;
+    }).join('')}</ul></section>`;
+}

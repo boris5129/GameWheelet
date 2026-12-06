@@ -141,3 +141,18 @@ export function subscriptionError(item, gameIds, today, existing) {
 }
 
 export const cycleLabel = item => item.cycle === 'days' ? `${item.interval}일마다` : `매달 ${Number(item.start.slice(8))}일`;
+
+// 아직 기록되지 않은 앞으로의 결제일(오늘 포함)을 날짜별로 모읍니다. 달력에 '정기 결제 예정'으로 표시합니다.
+export function scheduledPayments(state, from, to, today, gameId) {
+  const result = new Map();
+  for (const item of state.subscriptions || []) {
+    if (item.paused || gameId && item.gameId !== gameId) continue;
+    const start = [from, today].sort().at(-1);
+    for (const date of start <= to ? dueDates(item, start, to) : []) {
+      if (item.recordedUntil && date <= item.recordedUntil) continue;
+      if (!result.has(date)) result.set(date, []);
+      result.get(date).push(item);
+    }
+  }
+  return result;
+}
