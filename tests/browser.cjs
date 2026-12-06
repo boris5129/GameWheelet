@@ -403,3 +403,71 @@ test('월 예산을 설정하고 결제 입력 중 초과 경고, 통계 그래�
     await browser.close();
   }
 });
+
+test('정기 결제를 등록하면 결제 3일 전부터 알림을 띄우고 결제일에 과금 기록을 자동으로 남긴다', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.clock.install({ time: new Date('2026-12-05T10:00:00') });
+    await page.goto(baseURL);
+    const game = { id: 'g', catalogId: '', name: '구독 게임', status: '플레이 중', createdAt: '', updatedAt: '' };
+    await page.evaluate(saved => localStorage.setItem('game-wallet', JSON.stringify(saved)),
+      { schemaVersion: 2, userGames: [game], transactions: [], products: [], budgets: { total: 10000 } });
+    await page.goto(baseURL + '#spending/subscriptions');
+    await page.reload();
+    const dialog = page.getByRole('dialog');
+    await page.getByRole('button', { name: '정기 결제 추가' }).click();
+    await dialog.getByLabel('상품명').fill('월정액 패스');
+    await dialog.getByLabel('금액 (원)').fill('9900');
+    await dialog.getByLabel('첫 결제일').fill('2026-12-09');
+    await dialog.getByRole('button', { name: '저장' }).click();
+    const item = page.locator('.subscription-list li', { hasText: '월정액 패스' });
+    await item.getByText('D-4').waitFor();
+    assert.equal(await page.locator('.subscription-alert').count(), 0); // 4일 남음: 아직 알림 없음
+
+    await page.clock.setSystemTime(new Date('2026-12-06T09:00:00'));
+    await page.goto(baseURL + '#home');
+    await page.reload();
+    const alert = page.locator('.subscription-alert');
+    await alert.getByText('D-3').waitFor();
+    await alert.getByText(/3일 남음/).waitFor();
+    await alert.getByText(/결제되면 전체 예산의 99%/).waitFor();
+    await page.locator('.budget-panel').getByText(/정기 결제 예정 ₩9,900/).waitFor();
+
+    await page.clock.setSystemTime(new Date('2026-12-09T08:00:00'));
+    await page.reload();
+    await alert.getByText('D-Day').waitFor();
+    await alert.getByText(/1건\(₩9,900\)을 과금 기록에 자동으로/).waitFor();
+    await page.goto(baseURL + '#spending');
+    await page.locator('.entry-list li', { hasText: '월정액 패스' }).getByText('정기 결제 자동').waitFor();
+    await page.reload();
+    let stored = await page.evaluate(() => JSON.parse(localStorage.getItem('game-wallet')));
+    assert.equal(stored.transactions.length, 1);
+    assert.equal(stored.transactions[0].date, '2026-12-09');
+    assert.equal(stored.subscriptions[0].recordedUntil, '2026-12-09');
+
+    // 한 달 넘게 안 열었다면 밀린 결제일을 모두 기록한다.
+    await page.clock.setSystemTime(new Date('2027-02-10T08:00:00'));
+    await page.reload();
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem('game-wallet')));
+    assert.deepEqual(stored.transactions.map(entry => entry.date).sort(), ['2026-12-09', '2027-01-09', '2027-02-09']);
+    // 게임 삭제는 정기 결제가 남아 있으면 막는다.
+    await page.goto(baseURL + '#spending/subscriptions');
+    await page.locator('.subscription-list li', { hasText: '월정액 패스' }).getByRole('button', { name: '삭제' }).click();
+    await dialog.getByRole('button', { name: '삭제' }).click();
+    await page.getByText('아직 등록한 정기 결제가 없습니다').waitFor();
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem('game-wallet')));
+    assert.equal(stored.transactions.length, 3);
+    assert.equal('subscriptions' in stored, false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const hash of ['#home', '#spending/subscriptions']) {
+      await page.goto(baseURL + hash);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), hash);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

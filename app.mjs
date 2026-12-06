@@ -9,6 +9,8 @@ import { officialCheckout } from './store-products.mjs';
 import { budgetForm, budgetPanel, budgetPreviewText, deleteWishForm, spendingTabs, statsView, upcomingWishes, wishForm, wishlistView } from './planner.mjs';
 import { parseBudgets, removeGameBudget } from './budget.mjs';
 import { wishError, wishFromFields } from './wishlist.mjs';
+import { recordDueSubscriptions, subscriptionError, subscriptionFromFields, upcomingSubscriptionAlerts } from './subscriptions.mjs';
+import { deleteSubscriptionForm, shortDate, subscriptionAlerts, subscriptionForm, subscriptionsView } from './subscription-view.mjs';
 import { checkinCheckedDate, checkinDates, checkinResetNote, checkinToday, gameCheckin, setCheckinUrl, toggleCheckin } from './checkin.mjs';
 
 const main = document.querySelector('#main');
@@ -44,11 +46,31 @@ const questMonths = new Map();
 const questMonth = gameId => questMonths.get(gameId) || localDate().slice(0, 7);
 let filter = 'all';
 let state;
+// 이번에 화면을 연 뒤 자동으로 기록한 정기 결제(알림 배너에 한 번 보여 줌).
+let autoRecorded = [];
+const generatedId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+
+// 결제일이 된 정기 결제를 과금 기록에 넣습니다. 넣은 것이 있으면 true.
+function recordSubscriptions() {
+  if (!state.subscriptions?.length) return false;
+  const today = localDate();
+  let created = [];
+  try {
+    state = updateState(next => {
+      created = recordDueSubscriptions(next, today, new Date().toISOString(), generatedId);
+    });
+  } catch {
+    return false;
+  }
+  autoRecorded = [...autoRecorded, ...created];
+  return created.length > 0;
+}
 
 function load() {
   try {
     state = readState();
     warning.hidden = true;
+    recordSubscriptions();
   } catch {
     state = { userGames: [], transactions: [], products: [] };
     let raw = null;
@@ -185,6 +207,7 @@ function home() {
       <div class="wallet-total"><span>환불</span><strong>${money(refunded)}</strong></div>
       <a class="wallet-link" href="#spending">과금 관리 ↗</a>
     </aside></div>
+    ${subscriptionAlerts(state, localDate(now), autoRecorded)}
     ${budgetPanel(state, localDate(now).slice(0, 7), true)}
     ${homeQuests(state.userGames, now)}
     ${upcomingWishes(state)}
@@ -241,10 +264,13 @@ function render() {
   if (route === 'library') main.innerHTML = library(state);
   else if (route === 'catalog') main.innerHTML = `<div class="page-heading"><h1>게임 정보</h1></div><div class="portal-grid"><div>${directory('rows')}</div>${sources()}</div>`;
   else if (route === 'spending') {
-    const view = ['stats', 'wishlist'].includes(id) ? id : '';
-    main.innerHTML = view === 'wishlist' ? `<div class="page-heading"><h1>과금 관리</h1></div>${spendingTabs(view)}${wishlistView(state)}`
-      : view === 'stats' ? `<div class="page-heading"><h1>과금 관리</h1></div>${spendingTabs(view)}${budgetPanel(state)}${statsView(state, filters)}`
-      : spending(state, filters, spendingTabs(view) + budgetPanel(state));
+    const view = ['stats', 'wishlist', 'subscriptions'].includes(id) ? id : '';
+    const alerts = subscriptionAlerts(state, localDate(), autoRecorded);
+    const heading = `<div class="page-heading"><h1>과금 관리</h1></div>${spendingTabs(view)}${alerts}`;
+    main.innerHTML = view === 'wishlist' ? heading + wishlistView(state)
+      : view === 'subscriptions' ? heading + subscriptionsView(state, localDate(), notifyState())
+      : view === 'stats' ? `${heading}${budgetPanel(state)}${statsView(state, filters)}`
+      : spending(state, filters, spendingTabs(view) + alerts + budgetPanel(state));
   }
   else if (route === 'calendar') main.innerHTML = calendar(state);
   else if (route === 'my-game' || route === 'game') main.innerHTML = detail(id, route === 'my-game', tab);
@@ -315,8 +341,10 @@ function openForm(command, id, selectedDate) {
   const entry = state.transactions.find(item => item.id === id);
   const heading = { game: '게임 추가', 'edit-game': '게임 설정', entry: '과금 기록 추가', 'edit-entry': '과금 기록 수정',
     'delete-entry': '과금 기록 삭제', 'delete-game': '게임 삭제', quest: '개인 퀘스트 추가', budget: '월 예산 설정',
-    wish: '위시리스트 추가', 'edit-wish': '위시리스트 수정', 'delete-wish': '위시리스트 삭제', 'buy-wish': '위시 구매 기록' }[command];
+    wish: '위시리스트 추가', 'edit-wish': '위시리스트 수정', 'delete-wish': '위시리스트 삭제', 'buy-wish': '위시 구매 기록',
+    subscription: '정기 결제 추가', 'edit-subscription': '정기 결제 수정', 'delete-subscription': '정기 결제 삭제' }[command];
   const wish = (state.wishlist || []).find(item => item.id === id);
+  const subscription = (state.subscriptions || []).find(item => item.id === id);
   let fields;
   if (command === 'game' || game && command === 'edit-game') fields = gameForm(state, id, game);
   if (command === 'entry' || entry && command === 'edit-entry') fields = entryForm(state, id, entry, selectedDate);
@@ -328,6 +356,9 @@ function openForm(command, id, selectedDate) {
   if (wish && command === 'edit-wish') fields = wishForm(state, wish);
   if (wish && command === 'delete-wish') fields = deleteWishForm(wish);
   if (wish && command === 'buy-wish') fields = entryForm(state, wish.gameId);
+  if (command === 'subscription' && state.userGames.length) fields = subscriptionForm(state, null, id, localDate());
+  if (subscription && command === 'edit-subscription') fields = subscriptionForm(state, subscription, '', localDate());
+  if (subscription && command === 'delete-subscription') fields = deleteSubscriptionForm(subscription);
   if (!fields) return;
   dialog.innerHTML = `<h2 id="dialog-title">${heading}</h2>${fields}`;
   syncGameName();
@@ -364,7 +395,6 @@ dialog.addEventListener('submit', event => {
   const form = event.target;
   const formData = new FormData(form);
   const fields = Object.fromEntries(formData);
-  const generatedId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
   const id = form.dataset.id || generatedId();
   const mode = form.dataset.form;
   const timestamp = new Date().toISOString();
@@ -410,6 +440,27 @@ dialog.addEventListener('submit', event => {
         } else next.wishlist.push(item);
         return;
       }
+      if (mode === 'subscription' || mode === 'delete-subscription') {
+        const existing = (next.subscriptions || []).find(item => item.id === id);
+        if (form.dataset.id && !existing) throw new Error('기록이 변경되었습니다. 닫은 뒤 다시 열어주세요.');
+        if (mode === 'delete-subscription') {
+          next.subscriptions = next.subscriptions.filter(item => item.id !== id);
+          if (!next.subscriptions.length) delete next.subscriptions;
+          return;
+        }
+        const today = localDate();
+        const item = subscriptionFromFields(fields, id, timestamp, existing);
+        const problem = subscriptionError(item, new Set(next.userGames.map(game => game.id)), today, existing);
+        if (problem) throw new Error(problem);
+        next.subscriptions ??= [];
+        if (existing) {
+          for (const key of ['interval', 'end', 'paused', 'memo', 'recordedUntil']) delete existing[key];
+          Object.assign(existing, item);
+        } else next.subscriptions.push(item);
+        // 첫 결제일이 오늘이면 바로 기록합니다.
+        autoRecorded = [...autoRecorded, ...recordDueSubscriptions(next, today, timestamp, generatedId)];
+        return;
+      }
       if (mode === 'quest') {
         const game = next.userGames.find(item => item.id === id);
         if (!game) throw new Error('내 게임에서 다시 시도하세요.');
@@ -452,6 +503,7 @@ dialog.addEventListener('submit', event => {
       (main.querySelector(`[data-quest-date="${CSS.escape(fields.date)}"]:enabled`) || main.querySelector('#quest-calendar-heading'))?.focus();
     } else if (opener) main.querySelector(mode === 'quest' ? '[data-action="quest"]' : mode === 'budget' ? '[data-action="budget"]'
       : mode.includes('wish') ? '[data-action="wish"]'
+      : mode.includes('subscription') ? '[data-action="subscription"]'
       : '[data-action="entry"], [data-action="game"], [data-action="edit-game"]')?.focus();
   } catch (failure) {
     error.textContent = failure.name === 'Error' ? failure.message : '기록을 저장할 수 없습니다. 브라우저 저장 설정을 확인하세요.';
@@ -465,7 +517,9 @@ dialog.addEventListener('change', event => {
   const field = event.target;
   if (field.form?.dataset.form === 'entry') queueMicrotask(() => syncBudgetPreview(field.form));
   if (field.name === 'catalogId') syncGameName();
-  if (field.name === 'cycle') {
+  if (field.name === 'cycle' && field.form.dataset.form === 'subscription') {
+    field.form.querySelector('[data-subscription-interval]').hidden = field.value !== 'days';
+  } else if (field.name === 'cycle') {
     field.form.querySelector('[data-quest-start]').hidden = field.value !== 'biweekly';
     field.form.querySelector('[data-quest-day]').hidden = field.value !== 'monthly';
   }
@@ -535,6 +589,10 @@ function toggleQuest(gameId, questId, checked) {
 main.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.dataset.notify) {
+    setNotify(button.dataset.notify);
+    return;
+  }
   if (button.dataset.quest) {
     toggleQuest(button.dataset.id, button.dataset.quest, button.getAttribute('aria-pressed') !== 'true');
     return;
@@ -693,7 +751,7 @@ backupFile.addEventListener('change', async () => {
   const count = value => Array.isArray(value) ? value.length : 0;
   dialog.innerHTML = `<h2 id="dialog-title">백업 가져오기</h2><form data-form="restore" class="record-form">
     <p>${escape(file.name)}${exportedAt ? ` · ${escape(exportedAt.slice(0, 10))} 내보냄` : ''}</p>
-    <p>게임 ${count(data.userGames)}개, 과금 기록 ${count(data.transactions)}건${count(data.wishlist) ? `, 위시리스트 ${count(data.wishlist)}개` : ''}${data.budgets ? ', 월 예산' : ''}을 불러옵니다. 지금 이 브라우저의 기록은 모두 백업 내용으로 바뀝니다.</p>
+    <p>게임 ${count(data.userGames)}개, 과금 기록 ${count(data.transactions)}건${count(data.wishlist) ? `, 위시리스트 ${count(data.wishlist)}개` : ''}${count(data.subscriptions) ? `, 정기 결제 ${count(data.subscriptions)}개` : ''}${data.budgets ? ', 월 예산' : ''}을 불러옵니다. 지금 이 브라우저의 기록은 모두 백업 내용으로 바뀝니다.</p>
     <p class="form-error" role="alert" hidden></p>
     <div class="form-actions"><button type="button" class="button secondary" data-close>취소</button><button class="button" type="submit">복원</button></div></form>`;
   dialog.showModal();
@@ -719,5 +777,76 @@ dialog.addEventListener('submit', event => {
 dialog.addEventListener('close', () => {
   pendingBackup = null;
 });
+// 정기 결제 시스템 알림. 사용자가 켠 경우에만, 결제 3일 전부터 알림마다 하루 한 번 보여 줍니다.
+// 서버가 없으므로 겜계부가 열려 있거나(백그라운드 탭 포함) 다시 열 때 확인합니다.
+const notifyKey = 'game-wallet-subscription-notify';
+const notifiedKey = 'game-wallet-subscription-notified';
+const canNotify = () => 'Notification' in window && window.isSecureContext;
+
+function notifyState() {
+  if (!canNotify()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  let wanted = null;
+  try {
+    wanted = localStorage.getItem(notifyKey);
+  } catch {}
+  return wanted === 'on' && Notification.permission === 'granted' ? 'on' : 'off';
+}
+
+async function setNotify(value) {
+  try {
+    if (value === 'on' && canNotify() && Notification.permission !== 'granted') await Notification.requestPermission();
+    localStorage.setItem(notifyKey, value);
+  } catch {}
+  render();
+  main.querySelector('[data-notify]')?.focus();
+  if (value === 'on') sendSubscriptionNotifications(true);
+}
+
+async function sendSubscriptionNotifications(force = false) {
+  if (notifyState() !== 'on') return;
+  const today = localDate();
+  let sent = {};
+  try {
+    sent = JSON.parse(localStorage.getItem(notifiedKey) || '{}') || {};
+  } catch {}
+  const alerts = upcomingSubscriptionAlerts(state, today);
+  const fresh = {};
+  for (const alert of alerts) {
+    const key = alert.item.id + '|' + alert.date;
+    fresh[key] = sent[key];
+    if (sent[key] === today && !force) continue;
+    const game = state.userGames.find(entry => entry.id === alert.item.gameId);
+    const title = alert.days === 0 ? `오늘 결제 · ${alert.item.name}` : `결제 ${alert.days}일 전 · ${alert.item.name}`;
+    const body = `${gameName(game || {})} ${money(alert.item.amount)} · ${shortDate(alert.date)}${alert.days === 0 ? ' · 과금 기록에 자동으로 넣었어요' : ' 결제 예정'}`;
+    const options = { body, tag: 'gyegyebu-' + key, icon: 'pwa/icon-192.png', badge: 'pwa/icon-192.png', data: { url: location.href.split('#')[0] + '#spending/subscriptions' } };
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      if (registration) await registration.showNotification(title, options);
+      else new Notification(title, options);
+      fresh[key] = today;
+    } catch {}
+  }
+  try {
+    localStorage.setItem(notifiedKey, JSON.stringify(fresh));
+  } catch {}
+}
+
+// 날짜가 바뀌거나 앱으로 돌아오면 결제일을 다시 확인합니다.
+let checkedDay = localDate();
+function checkSubscriptions() {
+  const changed = recordSubscriptions();
+  if (changed || checkedDay !== localDate()) {
+    checkedDay = localDate();
+    if (!dialog.open) render();
+  }
+  sendSubscriptionNotifications();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkSubscriptions();
+});
+setInterval(checkSubscriptions, 10 * 60 * 1000);
+
 load();
 render();
+sendSubscriptionNotifications();

@@ -92,7 +92,7 @@ export function entryList(state, entries, editable = true) {
   return `<ul class="entry-list">${[...entries].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).map(entry => {
     const name = gameName(state.userGames.find(game => game.id === entry.gameId) || {});
     const refund = entry.kind === 'refund';
-    return `<li><div>${name ? `<strong class="entry-game">${escape(name)}</strong><span class="entry-product">${escape(entry.name)}</span>` : `<strong>${escape(entry.name)}</strong>`}<small>${escape(entry.date)} · ${escape(entry.type)} · ${escape(entry.platform)}${refund ? ' · 환불' : ''}</small>${entry.eventName ? `<small class="record-memo">이벤트 · ${escape(entry.eventName)}</small>` : ''}${entry.reward ? `<small class="record-memo">획득 재화 · ${escape(entry.reward)}</small>` : ''}${entry.memo ? `<small class="record-memo">${escape(entry.memo)}</small>` : ''}</div>
+    return `<li><div>${name ? `<strong class="entry-game">${escape(name)}</strong><span class="entry-product">${escape(entry.name)}</span>` : `<strong>${escape(entry.name)}</strong>`}<small>${escape(entry.date)} · ${escape(entry.type)} · ${escape(entry.platform)}${refund ? ' · 환불' : ''}${entry.subscriptionId ? ' · <span class="auto-badge">정기 결제 자동</span>' : ''}</small>${entry.eventName ? `<small class="record-memo">이벤트 · ${escape(entry.eventName)}</small>` : ''}${entry.reward ? `<small class="record-memo">획득 재화 · ${escape(entry.reward)}</small>` : ''}${entry.memo ? `<small class="record-memo">${escape(entry.memo)}</small>` : ''}</div>
       <span class="${refund ? 'refund' : ''}">${money(refund ? -entry.amount : entry.amount)}</span>
       ${editable ? `<div class="entry-actions">${action('edit-entry', '수정', entry.id)}${action('delete-entry', '삭제', entry.id)}</div>` : ''}</li>`;
   }).join('')}</ul>`;
@@ -139,8 +139,9 @@ export function gameRecords(state, game) {
   const personal = Array.isArray(game.personalQuests) ? game.personalQuests.length : 0;
   const checkins = checkinDates(game).size;
   const wishes = (state.wishlist || []).filter(item => item.gameId === game.id).length;
+  const subscriptions = (state.subscriptions || []).filter(item => item.gameId === game.id).length;
   return [entries.length && `과금 기록 ${entries.length}건 (순지출 ${money(totals(entries).net)})`,
-    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, checkins && `웹 출석 기록 ${checkins}건`, products && `사용자 확인 상품 ${products}개`, wishes && `위시리스트 ${wishes}개`].filter(Boolean);
+    quests && `퀘스트 완료 기록 ${quests}건`, personal && `개인 퀘스트 ${personal}개`, checkins && `웹 출석 기록 ${checkins}건`, products && `사용자 확인 상품 ${products}개`, wishes && `위시리스트 ${wishes}개`, subscriptions && `정기 결제 ${subscriptions}개`].filter(Boolean);
 }
 
 export function deleteGameForm(state, game) {

@@ -536,3 +536,31 @@ footer{margin-top:10px;border-top:1px solid var(--line);padding:14px 0 24px;disp
 }
 
 .entry-list .entry-product{display:block;font-size:13px;margin-top:2px}
+
+/* 정기 결제 · 결제 3일 전 알림 */
+.subscription-alert{margin:12px 0;border:1px solid var(--accent);border-left-width:4px;background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.subscription-alert-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.subscription-alert-head strong{color:var(--strong)}
+.subscription-alert ul{display:grid;margin:0;padding:0;list-style:none}
+.subscription-alert li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.subscription-alert li:first-child{border-top:0}
+.subscription-alert li strong{display:block;color:var(--strong);overflow-wrap:anywhere}
+.subscription-alert li small{display:block;margin-top:2px;font-size:12px}
+.subscription-alert .wish-dday{display:grid;place-items:center;min-height:30px;padding:2px 4px;border:1px solid var(--accent);border-radius:2px;font-size:12px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+.subscription-alert li.today .wish-dday{background:var(--accent);color:var(--accent-ink)}
+.subscription-alert .wish-price{font-weight:700;color:var(--price);font-variant-numeric:tabular-nums;white-space:nowrap}
+.subscription-alert small.level-near{color:#e0a526;font-weight:700}
+.subscription-alert small:is(.level-full,.level-over){color:#ff6b6f;font-weight:700}
+[data-theme=light] .subscription-alert small.level-near{color:#a96a00}
+[data-theme=light] .subscription-alert small:is(.level-full,.level-over){color:#c0281f}
+.subscription-recorded{margin:0;padding:7px 12px;font-size:13px;font-weight:700;color:var(--done,var(--accent))}
+.subscription-alert ul:not(:first-child),.subscription-recorded+ul{border-top:1px solid var(--line)}
+.notify-panel{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 12px;padding:9px 12px;border:1px solid var(--line);background:var(--panel);font-size:13px}
+.notify-panel .button{padding:5px 10px;font-size:12px}
+.auto-badge{color:var(--accent);font-weight:700}
+.check-field{display:flex!important;align-items:center;gap:8px;flex-direction:row!important}
+.check-field input{width:auto}
+@media(max-width:720px){
+  .subscription-alert li{grid-template-columns:56px minmax(0,1fr)}
+  .subscription-alert .wish-price{grid-column:2}
+}
