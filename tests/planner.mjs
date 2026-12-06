@@ -148,3 +148,53 @@ test('예산과 위시리스트는 저장·백업·복원에 함께 들어가고
     else delete globalThis.localStorage;
   }
 });
+
+import { dueDates, nextDueDate, nthDueDate, plannedSubscriptions, recordDueSubscriptions, subscriptionError, subscriptionFromFields, upcomingSubscriptionAlerts, validSubscriptions } from '../subscriptions.mjs';
+
+const sub = (extra = {}) => ({ id: 's1', gameId: 'g1', name: '공월 축복', amount: 5900, type: '월정액', platform: 'Google Play',
+  cycle: 'monthly', start: '2026-12-10', createdAt: 't', updatedAt: 't', ...extra });
+
+test('정기 결제는 매달 같은 날(없는 날은 말일)이나 며칠마다 반복한다', () => {
+  assert.deepEqual([0, 1, 2, 3].map(n => nthDueDate(sub({ start: '2026-01-31' }), n)), ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
+  assert.deepEqual(dueDates(sub({ cycle: 'days', interval: 30, start: '2026-11-01' }), '2026-11-01', '2026-12-31'), ['2026-11-01', '2026-12-01', '2026-12-31']);
+  assert.equal(nextDueDate(sub(), '2026-12-11'), '2027-01-10');
+  assert.equal(nextDueDate(sub({ end: '2026-12-31' }), '2026-12-11'), null);
+  assert.equal(nextDueDate(sub({ paused: true }), '2026-12-01'), null);
+});
+
+test('남은 날이 3일 이하일 때부터 결제 당일까지 알림을 띄운다', () => {
+  const state = { userGames: [{ id: 'g1' }], transactions: [], subscriptions: [sub()] };
+  assert.equal(upcomingSubscriptionAlerts(state, '2026-12-06').length, 0); // D-4
+  assert.deepEqual(['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'].map(day => upcomingSubscriptionAlerts(state, day)[0]?.days), [3, 2, 1, 0]);
+  assert.equal(upcomingSubscriptionAlerts(state, '2026-12-11').length, 0);
+});
+
+test('결제일이 지나면 과금 기록에 한 번만 자동으로 넣고 밀린 달도 채운다', () => {
+  let n = 0;
+  const state = { userGames: [{ id: 'g1' }], transactions: [], subscriptions: [sub()] };
+  assert.equal(recordDueSubscriptions(state, '2026-12-09', 'now', () => 'e' + ++n).length, 0);
+  const created = recordDueSubscriptions(state, '2027-02-10', 'now', () => 'e' + ++n);
+  assert.deepEqual(created.map(entry => entry.date), ['2026-12-10', '2027-01-10', '2027-02-10']);
+  assert.equal(created[0].subscriptionId, 's1');
+  assert.equal(state.subscriptions[0].recordedUntil, '2027-02-10');
+  assert.equal(recordDueSubscriptions(state, '2027-02-10', 'now', () => 'e' + ++n).length, 0);
+  // 지운 자동 기록은 다시 만들지 않는다.
+  state.transactions = state.transactions.filter(entry => entry.date !== '2027-01-10');
+  assert.equal(recordDueSubscriptions(state, '2027-02-20', 'now', () => 'e' + ++n).length, 0);
+  // 직접 남긴 같은 결제가 있으면 겹쳐 넣지 않는다.
+  const manual = { userGames: [{ id: 'g1' }], subscriptions: [sub()], transactions: [{ gameId: 'g1', date: '2026-12-10', name: '공월 축복', amount: 5900, kind: 'payment', type: '월정액', platform: 'Google Play' }] };
+  assert.equal(recordDueSubscriptions(manual, '2026-12-10', 'now', () => 'x').length, 0);
+  assert.ok(validSubscriptions(state.subscriptions, new Set(['g1'])));
+});
+
+test('정기 결제 입력 검증과 이번 달 예정액', () => {
+  const ids = new Set(['g1']);
+  const item = subscriptionFromFields({ gameId: 'g1', name: ' 배틀패스 ', amount: '13,000', type: '시즌패스', platform: '기타', cycle: 'days', interval: '42', start: '2026-12-20' }, 'b1', 't');
+  assert.equal(subscriptionError(item, ids, '2026-12-06'), '');
+  assert.equal(item.name, '배틀패스');
+  assert.match(subscriptionError({ ...item, start: '2026-12-01' }, ids, '2026-12-06'), /오늘이나 그 뒤/);
+  assert.match(subscriptionError({ ...item, amount: 0 }, ids, '2026-12-06'), /금액/);
+  const state = { userGames: [{ id: 'g1' }], transactions: [], subscriptions: [sub(), item] };
+  assert.equal(plannedSubscriptions(state, '2026-12', '2026-12-06'), 5900 + 13000);
+  assert.equal(plannedSubscriptions(state, '2026-12', '2026-12-15'), 13000);
+});

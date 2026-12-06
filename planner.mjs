@@ -3,11 +3,13 @@ import { action, escape, form, gameName, gameOptions, money, option, options } f
 import { budgetPreview, budgetStatus, budgetWarnRatio, hasBudget } from './budget.mjs';
 import { daysUntil, dDay, plannedInMonth, sortWishlist, wishKinds } from './wishlist.mjs';
 import { gameBreakdown, monthlyAverage, monthlySeries } from './stats.mjs';
+import { plannedSubscriptions } from './subscriptions.mjs';
 
 const levelText = { ok: '여유', near: '주의', full: '도달', over: '초과' };
 const levelIcon = { ok: '●', near: '▲', full: '■', over: '✕' };
 
-function budgetBar(label, item, planned = 0) {
+function budgetBar(label, item, wished = 0, subscribed = 0) {
+  const planned = wished + subscribed;
   const percent = Math.max(0, Math.round(item.ratio * 100));
   const plannedPercent = planned ? Math.min(100, Math.round((Math.max(item.spent, 0) + planned) / item.limit * 100)) : 0;
   const left = item.left >= 0 ? `${money(item.left)} 남음` : `${money(-item.left)} 초과`;
@@ -17,7 +19,7 @@ function budgetBar(label, item, planned = 0) {
     <div class="budget-track" role="progressbar" aria-label="${escape(label)} 예산 사용률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(percent, 100)}">
       ${plannedPercent > percent ? `<span class="budget-planned" style="width:${plannedPercent}%"></span>` : ''}
       <span class="budget-used" style="width:${Math.min(percent, 100)}%"></span></div>
-    <small>${money(item.spent)} / ${money(item.limit)} · ${left}${planned ? ` · 위시리스트 예정 ${money(planned)}` : ''}</small>
+    <small>${money(item.spent)} / ${money(item.limit)} · ${left}${wished ? ` · 위시리스트 예정 ${money(wished)}` : ''}${subscribed ? ` · 정기 결제 예정 ${money(subscribed)}` : ''}</small>
   </div>`;
 }
 
@@ -31,10 +33,11 @@ export function budgetPanel(state, month = localDate().slice(0, 7), compact = fa
       ${action('budget', '예산 설정')}</section>`;
   }
   const lines = [];
-  if (status.total) lines.push(budgetBar('전체', status.total, plannedInMonth(state.wishlist, month)));
+  const today = localDate();
+  if (status.total) lines.push(budgetBar('전체', status.total, plannedInMonth(state.wishlist, month), plannedSubscriptions(state, month, today)));
   for (const item of status.games) {
     const game = state.userGames.find(entry => entry.id === item.gameId);
-    lines.push(budgetBar(gameName(game), item, plannedInMonth(state.wishlist, month, item.gameId)));
+    lines.push(budgetBar(gameName(game), item, plannedInMonth(state.wishlist, month, item.gameId), plannedSubscriptions(state, month, today, item.gameId)));
   }
   const alerts = [status.total, ...status.games].filter(item => item && item.level !== 'ok');
   return `<section class="budget-panel${compact ? ' compact' : ''}" aria-label="${label} 예산">
@@ -67,7 +70,7 @@ export function budgetPreviewText(state, values) {
 }
 
 export function spendingTabs(tab) {
-  const links = [['', '내역'], ['stats', '통계'], ['wishlist', '위시리스트']];
+  const links = [['', '내역'], ['stats', '통계'], ['subscriptions', '정기 결제'], ['wishlist', '위시리스트']];
   return `<div class="game-tabs detail-tabs" role="group" aria-label="과금 관리 보기">${links.map(([id, label]) =>
     `<a class="button secondary" href="#spending${id ? '/' + id : ''}" ${tab === id ? 'aria-current="true"' : ''}>${label}</a>`).join('')}</div>`;
 }

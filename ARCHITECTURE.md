@@ -12,6 +12,7 @@
 | product-domain.mjs | 기존 브라우저에 저장된 사용자 상품 확인 |
 | store-products.mjs, quests.mjs | 확인한 상점 상품 목록 및 게임별 퀘스트 주기 계산 |
 | build-browser.mjs, app.browser.js | ES 모듈을 클래식 스크립트로 묶고, 템플릿에 CSS·스크립트·그림을 넣어 겜계부.html 생성 |
+| subscriptions.mjs, subscription-view.mjs | 정기 결제 반복 날짜·자동 기록·3일 전 알림 계산과 화면 |
 | records.mjs, calendar.mjs | 개인 기록·양식, 거래 기반 월간 캘린더 |
 | tests/domain.mjs | 거래 및 월간 캘린더 계산 검사 |
 | assets/worlds.webp | 시안용 오리지널 일러스트 |
