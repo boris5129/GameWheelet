@@ -10,7 +10,7 @@ import { budgetForm, budgetPanel, budgetPreviewText, deleteWishForm, spendingTab
 import { parseBudgets, removeGameBudget } from './budget.mjs';
 import { wishError, wishFromFields } from './wishlist.mjs';
 import { recordDueSubscriptions, subscriptionError, subscriptionFromFields, upcomingSubscriptionAlerts } from './subscriptions.mjs';
-import { deleteSubscriptionForm, shortDate, subscriptionAlerts, subscriptionForm, subscriptionsView } from './subscription-view.mjs';
+import { deleteSubscriptionForm, gameSubscriptionStrip, shortDate, subscriptionAlerts, subscriptionForm, subscriptionsView } from './subscription-view.mjs';
 import { checkinCheckedDate, checkinDates, checkinResetNote, checkinToday, gameCheckin, setCheckinUrl, toggleCheckin } from './checkin.mjs';
 
 const main = document.querySelector('#main');
@@ -238,6 +238,7 @@ function detail(id, personal, tab) {
     ${catalog ? `<p class="caption">게임 이미지 <a class="image-source" href="${escape(catalog.imageSource || catalog.source)}" target="_blank" rel="noopener noreferrer">공식 출처 ↗</a> · 확인일 ${gameImagesCheckedDate}${checkin?.official ? ` · ${checkinResetNote} 출석 주소 확인일 ${checkinCheckedDate}` : ''}</p>` : ''}
     ${checkin ? '<p class="caption">출석체크 버튼은 새 탭에서 공식 페이지를 엽니다. 출석은 그 페이지에서 로그인해 직접 받고, 받은 뒤 ‘오늘 출석’을 눌러 표시하세요.</p>' : ''}
     ${personal ? `<div class="game-entry-shortcut">${addPayment(record.id)}</div>
+    ${activityTab !== 'spending' ? gameSubscriptionStrip(state, record.id, localDate()) : ''}
     <div class="game-tabs detail-tabs" role="group" aria-label="게임 관리">
       <a class="button secondary" href="${path}/quests" ${activityTab === 'quests' ? 'aria-current="true"' : ''}>퀘스트</a>
       <a class="button secondary" href="${path}/quest-calendar" ${activityTab === 'quest-calendar' ? 'aria-current="true"' : ''}>일퀘 달력</a>
@@ -249,7 +250,7 @@ function detail(id, personal, tab) {
     ${questProgressBar(record)}
     ${questControls(record, true)}
     <p class="quest-status" data-quest-status role="status" aria-live="polite"></p></section>` : ''}
-    ${personal && activityTab === 'quest-calendar' ? dailyQuestCalendar(record, questMonth(record.id), entries) : ''}
+    ${personal && activityTab === 'quest-calendar' ? dailyQuestCalendar(record, questMonth(record.id), entries, state) : ''}
     ${record && (!personal || activityTab === 'spending') ? `<section class="directory"><div class="page-heading"><h2>내 과금 내역</h2>${personal ? '' : addPayment(record.id)}</div>
     ${summary(entries)}${entryList(state, entries)}</section>` : ''}`;
 }

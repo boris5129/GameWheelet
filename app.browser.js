@@ -849,11 +849,174 @@ const deleteForm = entry => form('delete', `<p>‘${escape(entry.name)}’ 기�
 return { escape, won, money, gameName, option, options, gameOptions, action, addPayment, checkinLink, checkinToggle, questProgressBar, resetNote, questControls, personalQuestForm, gamesBySpend, library, summary, entryList, spending, form, gameForm, gameRecords, deleteGameForm, entryProducts, entryForm, deleteForm };
 })();
 
+modules["./subscriptions.mjs"] = (() => {
+const { platforms, types } = modules["./domain.mjs"];
+
+// 정기 결제: 월정액·시즌패스처럼 같은 금액을 주기마다 내는 결제를 한 번 등록해 두면
+// 결제일이 될 때마다 과금 기록에 자동으로 넣고, 남은 날이 3일 이하일 때부터 알려 줍니다.
+// state.subscriptions = [{ id, gameId, name, amount, type, platform, cycle: 'monthly' | 'days', interval?,
+//   start: 'YYYY-MM-DD' (첫 결제일), end?, paused?, recordedUntil?, memo?, createdAt, updatedAt }]
+const subscriptionAlertDays = 3;
+const subscriptionCycles = { monthly: '매달 같은 날', days: '며칠마다' };
+const maxCatchUp = 400;
+
+const dateText = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
+  && new Date(value).toISOString().slice(0, 10) === value;
+const validAmount = value => Number.isSafeInteger(value) && value >= 1 && value <= 999999999;
+const validInterval = value => Number.isSafeInteger(value) && value >= 1 && value <= 366;
+const iso = time => new Date(time).toISOString().slice(0, 10);
+const addDays = (date, days) => iso(Date.parse(date) + days * 86400000);
+
+function validSubscription(item, gameIds) {
+  return Boolean(item) && typeof item.id === 'string' && gameIds.has(item.gameId)
+    && typeof item.name === 'string' && item.name.trim() && item.name.length <= 100
+    && validAmount(item.amount) && types.includes(item.type) && platforms.includes(item.platform)
+    && (item.cycle === 'monthly' || item.cycle === 'days' && validInterval(item.interval))
+    && dateText(item.start) && (item.end === undefined || dateText(item.end) && item.end >= item.start)
+    && (item.recordedUntil === undefined || dateText(item.recordedUntil))
+    && (item.paused === undefined || typeof item.paused === 'boolean')
+    && (item.memo === undefined || typeof item.memo === 'string' && item.memo.length <= 200)
+    && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string';
+}
+
+function validSubscriptions(list, gameIds) {
+  return list === undefined || Array.isArray(list) && list.every(item => validSubscription(item, gameIds));
+}
+
+// n번째 결제일. 매달 결제는 시작일의 '일'을 따르고 그 날이 없는 달(31일 → 11월)은 말일로 맞춥니다.
+function nthDueDate(item, n) {
+  if (item.cycle === 'days') return addDays(item.start, n * item.interval);
+  const [year, month, day] = item.start.split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 + n, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, last));
+  return iso(target);
+}
+
+// from 이상 to 이하의 결제일 목록(종료일까지만).
+function dueDates(item, from, to) {
+  const result = [];
+  for (let n = 0; n < 100000; n++) {
+    const date = nthDueDate(item, n);
+    if (date > to || item.end && date > item.end) break;
+    if (date >= from) result.push(date);
+    if (result.length >= maxCatchUp) break;
+  }
+  return result;
+}
+
+// 오늘 이후(오늘 포함) 가장 가까운 결제일. 끝났거나 멈춘 정기 결제는 null.
+function nextDueDate(item, today) {
+  if (item.paused) return null;
+  for (let n = 0; n < 100000; n++) {
+    const date = nthDueDate(item, n);
+    if (item.end && date > item.end) return null;
+    if (date >= today) return date;
+  }
+  return null;
+}
+
+const daysLeft = (date, today) => Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+
+// 결제일이 지난(오늘 포함) 정기 결제를 과금 기록으로 옮깁니다. 같은 기록이 이미 있으면 한 번만 둡니다.
+// state를 직접 바꾸고 새로 만든 기록을 돌려줍니다.
+function recordDueSubscriptions(state, today, timestamp, makeId) {
+  const created = [];
+  for (const item of state.subscriptions || []) {
+    if (item.paused || !state.userGames.some(game => game.id === item.gameId)) continue;
+    const from = item.recordedUntil ? addDays(item.recordedUntil, 1) : item.start;
+    const dates = from <= today ? dueDates(item, from, today) : [];
+    if (!dates.length) continue;
+    for (const date of dates) {
+      const entry = { id: makeId(), gameId: item.gameId, date, name: item.name, amount: item.amount, kind: 'payment',
+        type: item.type, platform: item.platform, reward: '', rating: '', eventName: '', memo: '',
+        subscriptionId: item.id, createdAt: timestamp, updatedAt: timestamp };
+      const same = state.transactions.some(other => other.subscriptionId === item.id && other.date === date
+        || ['gameId', 'date', 'name', 'amount', 'kind', 'type', 'platform'].every(key => other[key] === entry[key]));
+      if (same) continue;
+      state.transactions.push(entry);
+      created.push(entry);
+    }
+    item.recordedUntil = dates[dates.length - 1];
+  }
+  return created;
+}
+
+// 남은 날이 0~3일인 다음 결제(결제일이 가까운 순).
+function upcomingSubscriptionAlerts(state, today, days = subscriptionAlertDays) {
+  return (state.subscriptions || []).map(item => {
+    const date = nextDueDate(item, today);
+    return date && { item, date, days: daysLeft(date, today) };
+  }).filter(alert => alert && alert.days >= 0 && alert.days <= days)
+    .sort((a, b) => a.days - b.days || a.item.name.localeCompare(b.item.name, 'ko-KR'));
+}
+
+// 이번 달에 아직 기록되지 않은 정기 결제 예정액(예산 막대에 '예정'으로 함께 보여 줌).
+function plannedSubscriptions(state, month, today, gameId) {
+  let sum = 0;
+  for (const item of state.subscriptions || []) {
+    if (item.paused || gameId && item.gameId !== gameId) continue;
+    const from = [today, item.recordedUntil ? addDays(item.recordedUntil, 1) : item.start].sort().at(-1);
+    const monthEnd = addDays(nthDueDate({ cycle: 'monthly', start: month + '-01' }, 1), -1);
+    if (from > monthEnd) continue;
+    sum += dueDates(item, from, monthEnd).filter(date => date.startsWith(month + '-')).length * item.amount;
+  }
+  return sum;
+}
+
+function subscriptionFromFields(fields, id, timestamp, existing) {
+  const amount = String(fields.amount ?? '').replace(/[,\s원₩]/g, '');
+  const item = { id, gameId: fields.gameId, name: String(fields.name ?? '').trim(), amount: amount ? Number(amount) : NaN,
+    type: fields.type, platform: fields.platform, cycle: fields.cycle === 'days' ? 'days' : 'monthly',
+    start: fields.start, createdAt: existing?.createdAt || timestamp, updatedAt: timestamp };
+  if (item.cycle === 'days') item.interval = Number(fields.interval);
+  if (fields.end) item.end = fields.end;
+  if (fields.paused === 'on') item.paused = true;
+  const memo = String(fields.memo ?? '').trim();
+  if (memo) item.memo = memo;
+  // 첫 결제일과 주기가 그대로면 이미 기록한 날짜를 이어 갑니다. 바뀌면 새 첫 결제일부터 다시 셉니다.
+  if (existing?.recordedUntil && existing.start === item.start && existing.cycle === item.cycle && existing.interval === item.interval) {
+    item.recordedUntil = existing.recordedUntil;
+  }
+  return item;
+}
+
+function subscriptionError(item, gameIds, today, existing) {
+  if (!gameIds.has(item.gameId)) return '내 게임을 선택하세요.';
+  if (!item.name) return '상품 이름을 입력하세요. (예: 공월 축복, 배틀패스)';
+  if (!validAmount(item.amount)) return '금액은 1~999,999,999원 사이의 정수로 입력하세요.';
+  if (item.cycle === 'days' && !validInterval(item.interval)) return '결제 간격은 1~366일 사이로 입력하세요.';
+  if (!dateText(item.start)) return '첫 결제일을 확인하세요.';
+  if (item.start < today && item.start !== existing?.start) return '첫 결제일은 오늘이나 그 뒤로 정하세요. 지난 결제는 과금 기록으로 직접 남겨 주세요.';
+  if (item.end !== undefined && !(dateText(item.end) && item.end >= item.start)) return '종료일은 첫 결제일과 같거나 뒤여야 합니다.';
+  return validSubscription(item, gameIds) ? '' : '입력 내용을 확인하세요.';
+}
+
+const cycleLabel = item => item.cycle === 'days' ? `${item.interval}일마다` : `매달 ${Number(item.start.slice(8))}일`;
+
+// 아직 기록되지 않은 앞으로의 결제일(오늘 포함)을 날짜별로 모읍니다. 달력에 '정기 결제 예정'으로 표시합니다.
+function scheduledPayments(state, from, to, today, gameId) {
+  const result = new Map();
+  for (const item of state.subscriptions || []) {
+    if (item.paused || gameId && item.gameId !== gameId) continue;
+    const start = [from, today].sort().at(-1);
+    for (const date of start <= to ? dueDates(item, start, to) : []) {
+      if (item.recordedUntil && date <= item.recordedUntil) continue;
+      if (!result.has(date)) result.set(date, []);
+      result.get(date).push(item);
+    }
+  }
+  return result;
+}
+return { subscriptionAlertDays, subscriptionCycles, validSubscription, validSubscriptions, nthDueDate, dueDates, nextDueDate, daysLeft, recordDueSubscriptions, upcomingSubscriptionAlerts, plannedSubscriptions, subscriptionFromFields, subscriptionError, cycleLabel, scheduledPayments };
+})();
+
 modules["./calendar.mjs"] = (() => {
 const { localDate, totals } = modules["./domain.mjs"];
 const { entryList, escape, gameName, money } = modules["./records.mjs"];
 const { dailyChecks, gameQuests, gameToday } = modules["./quests.mjs"];
 const { checkinDates } = modules["./checkin.mjs"];
+const { scheduledPayments } = modules["./subscriptions.mjs"];
 
 function shiftMonth(month, offset) {
   const [year, number] = month.split('-').map(Number);
@@ -869,13 +1032,15 @@ function calendarDays(month) {
   };
 }
 
-function dailyQuestCalendar(game, month, entries) {
+function dailyQuestCalendar(game, month, entries, state) {
   const today = gameToday(game);
   const current = today.slice(0, 7);
   const { blanks, days } = calendarDays(month);
   const completed = dailyChecks(game);
   const checkins = checkinDates(game);
   const spending = calendarStats(entries, month, game.id).days;
+  const realToday = localDate();
+  const scheduled = state ? scheduledPayments(state, month + '-01', days.at(-1), realToday, game.id) : new Map();
   const completions = new Map();
   for (const item of game.questHistory || []) {
     if (!item.date.startsWith(month + '-')) continue;
@@ -899,12 +1064,16 @@ function dailyQuestCalendar(game, month, entries) {
         const labels = [...(daily ? ['일퀘 완료'] : []), ...(checkins.has(day) ? ['웹 출석 완료'] : []), ...(completions.get(day) || [])];
         const paid = spending.get(day)?.paid;
         const payment = paid ? money(paid) + ' 과금' : '';
-        const description = [day, daily ? '' : '일퀘 미완료', ...labels, payment].filter(Boolean).join(', ');
+        const due = scheduled.get(day) || [];
+        const left = Math.round((Date.parse(day) - Date.parse(realToday)) / 86400000);
+        const upcoming = due.length ? `정기 결제 ${left === 0 ? 'D-Day' : 'D-' + left} · ${money(due.reduce((sum, item) => sum + item.amount, 0))}` : '';
+        const description = [day, daily ? '' : '일퀘 미완료', ...labels, payment, upcoming].filter(Boolean).join(', ');
         return `<button class="calendar-day${labels.length || paid ? ' has-entry' : ''}" data-quest-date="${day}" data-id="${escape(game.id)}"
           aria-label="${escape(description)}" ${labels.length ? 'aria-haspopup="dialog"' : 'disabled'} ${day === today ? 'aria-current="date"' : ''}>
           <strong>${Number(day.slice(8))}</strong>
           ${labels.map(text => `<small class="quest-day-label">${escape(text)}</small>`).join('')}
-          ${payment ? `<small class="quest-day-payment">${payment}</small>` : ''}</button>`;
+          ${payment ? `<small class="quest-day-payment">${payment}</small>` : ''}
+          ${upcoming ? `<small class="quest-day-due">${escape(upcoming)}</small>` : ''}</button>`;
       }).join('')}
     </div>
     ${checkedQuests.length ? `<div class="directory"><h3>현재 회차에서 완료한 퀘스트</h3>
@@ -1153,153 +1322,6 @@ function plannedInMonth(list, month, gameId) {
     .reduce((sum, item) => sum + item.price, 0);
 }
 return { wishKinds, validWish, validWishlist, wishFromFields, wishError, daysUntil, dDay, sortWishlist, plannedInMonth };
-})();
-
-modules["./subscriptions.mjs"] = (() => {
-const { platforms, types } = modules["./domain.mjs"];
-
-// 정기 결제: 월정액·시즌패스처럼 같은 금액을 주기마다 내는 결제를 한 번 등록해 두면
-// 결제일이 될 때마다 과금 기록에 자동으로 넣고, 남은 날이 3일 이하일 때부터 알려 줍니다.
-// state.subscriptions = [{ id, gameId, name, amount, type, platform, cycle: 'monthly' | 'days', interval?,
-//   start: 'YYYY-MM-DD' (첫 결제일), end?, paused?, recordedUntil?, memo?, createdAt, updatedAt }]
-const subscriptionAlertDays = 3;
-const subscriptionCycles = { monthly: '매달 같은 날', days: '며칠마다' };
-const maxCatchUp = 400;
-
-const dateText = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
-  && new Date(value).toISOString().slice(0, 10) === value;
-const validAmount = value => Number.isSafeInteger(value) && value >= 1 && value <= 999999999;
-const validInterval = value => Number.isSafeInteger(value) && value >= 1 && value <= 366;
-const iso = time => new Date(time).toISOString().slice(0, 10);
-const addDays = (date, days) => iso(Date.parse(date) + days * 86400000);
-
-function validSubscription(item, gameIds) {
-  return Boolean(item) && typeof item.id === 'string' && gameIds.has(item.gameId)
-    && typeof item.name === 'string' && item.name.trim() && item.name.length <= 100
-    && validAmount(item.amount) && types.includes(item.type) && platforms.includes(item.platform)
-    && (item.cycle === 'monthly' || item.cycle === 'days' && validInterval(item.interval))
-    && dateText(item.start) && (item.end === undefined || dateText(item.end) && item.end >= item.start)
-    && (item.recordedUntil === undefined || dateText(item.recordedUntil))
-    && (item.paused === undefined || typeof item.paused === 'boolean')
-    && (item.memo === undefined || typeof item.memo === 'string' && item.memo.length <= 200)
-    && typeof item.createdAt === 'string' && typeof item.updatedAt === 'string';
-}
-
-function validSubscriptions(list, gameIds) {
-  return list === undefined || Array.isArray(list) && list.every(item => validSubscription(item, gameIds));
-}
-
-// n번째 결제일. 매달 결제는 시작일의 '일'을 따르고 그 날이 없는 달(31일 → 11월)은 말일로 맞춥니다.
-function nthDueDate(item, n) {
-  if (item.cycle === 'days') return addDays(item.start, n * item.interval);
-  const [year, month, day] = item.start.split('-').map(Number);
-  const target = new Date(Date.UTC(year, month - 1 + n, 1));
-  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-  target.setUTCDate(Math.min(day, last));
-  return iso(target);
-}
-
-// from 이상 to 이하의 결제일 목록(종료일까지만).
-function dueDates(item, from, to) {
-  const result = [];
-  for (let n = 0; n < 100000; n++) {
-    const date = nthDueDate(item, n);
-    if (date > to || item.end && date > item.end) break;
-    if (date >= from) result.push(date);
-    if (result.length >= maxCatchUp) break;
-  }
-  return result;
-}
-
-// 오늘 이후(오늘 포함) 가장 가까운 결제일. 끝났거나 멈춘 정기 결제는 null.
-function nextDueDate(item, today) {
-  if (item.paused) return null;
-  for (let n = 0; n < 100000; n++) {
-    const date = nthDueDate(item, n);
-    if (item.end && date > item.end) return null;
-    if (date >= today) return date;
-  }
-  return null;
-}
-
-const daysLeft = (date, today) => Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
-
-// 결제일이 지난(오늘 포함) 정기 결제를 과금 기록으로 옮깁니다. 같은 기록이 이미 있으면 한 번만 둡니다.
-// state를 직접 바꾸고 새로 만든 기록을 돌려줍니다.
-function recordDueSubscriptions(state, today, timestamp, makeId) {
-  const created = [];
-  for (const item of state.subscriptions || []) {
-    if (item.paused || !state.userGames.some(game => game.id === item.gameId)) continue;
-    const from = item.recordedUntil ? addDays(item.recordedUntil, 1) : item.start;
-    const dates = from <= today ? dueDates(item, from, today) : [];
-    if (!dates.length) continue;
-    for (const date of dates) {
-      const entry = { id: makeId(), gameId: item.gameId, date, name: item.name, amount: item.amount, kind: 'payment',
-        type: item.type, platform: item.platform, reward: '', rating: '', eventName: '', memo: '',
-        subscriptionId: item.id, createdAt: timestamp, updatedAt: timestamp };
-      const same = state.transactions.some(other => other.subscriptionId === item.id && other.date === date
-        || ['gameId', 'date', 'name', 'amount', 'kind', 'type', 'platform'].every(key => other[key] === entry[key]));
-      if (same) continue;
-      state.transactions.push(entry);
-      created.push(entry);
-    }
-    item.recordedUntil = dates[dates.length - 1];
-  }
-  return created;
-}
-
-// 남은 날이 0~3일인 다음 결제(결제일이 가까운 순).
-function upcomingSubscriptionAlerts(state, today, days = subscriptionAlertDays) {
-  return (state.subscriptions || []).map(item => {
-    const date = nextDueDate(item, today);
-    return date && { item, date, days: daysLeft(date, today) };
-  }).filter(alert => alert && alert.days >= 0 && alert.days <= days)
-    .sort((a, b) => a.days - b.days || a.item.name.localeCompare(b.item.name, 'ko-KR'));
-}
-
-// 이번 달에 아직 기록되지 않은 정기 결제 예정액(예산 막대에 '예정'으로 함께 보여 줌).
-function plannedSubscriptions(state, month, today, gameId) {
-  let sum = 0;
-  for (const item of state.subscriptions || []) {
-    if (item.paused || gameId && item.gameId !== gameId) continue;
-    const from = [today, item.recordedUntil ? addDays(item.recordedUntil, 1) : item.start].sort().at(-1);
-    const monthEnd = addDays(nthDueDate({ cycle: 'monthly', start: month + '-01' }, 1), -1);
-    if (from > monthEnd) continue;
-    sum += dueDates(item, from, monthEnd).filter(date => date.startsWith(month + '-')).length * item.amount;
-  }
-  return sum;
-}
-
-function subscriptionFromFields(fields, id, timestamp, existing) {
-  const amount = String(fields.amount ?? '').replace(/[,\s원₩]/g, '');
-  const item = { id, gameId: fields.gameId, name: String(fields.name ?? '').trim(), amount: amount ? Number(amount) : NaN,
-    type: fields.type, platform: fields.platform, cycle: fields.cycle === 'days' ? 'days' : 'monthly',
-    start: fields.start, createdAt: existing?.createdAt || timestamp, updatedAt: timestamp };
-  if (item.cycle === 'days') item.interval = Number(fields.interval);
-  if (fields.end) item.end = fields.end;
-  if (fields.paused === 'on') item.paused = true;
-  const memo = String(fields.memo ?? '').trim();
-  if (memo) item.memo = memo;
-  // 첫 결제일과 주기가 그대로면 이미 기록한 날짜를 이어 갑니다. 바뀌면 새 첫 결제일부터 다시 셉니다.
-  if (existing?.recordedUntil && existing.start === item.start && existing.cycle === item.cycle && existing.interval === item.interval) {
-    item.recordedUntil = existing.recordedUntil;
-  }
-  return item;
-}
-
-function subscriptionError(item, gameIds, today, existing) {
-  if (!gameIds.has(item.gameId)) return '내 게임을 선택하세요.';
-  if (!item.name) return '상품 이름을 입력하세요. (예: 공월 축복, 배틀패스)';
-  if (!validAmount(item.amount)) return '금액은 1~999,999,999원 사이의 정수로 입력하세요.';
-  if (item.cycle === 'days' && !validInterval(item.interval)) return '결제 간격은 1~366일 사이로 입력하세요.';
-  if (!dateText(item.start)) return '첫 결제일을 확인하세요.';
-  if (item.start < today && item.start !== existing?.start) return '첫 결제일은 오늘이나 그 뒤로 정하세요. 지난 결제는 과금 기록으로 직접 남겨 주세요.';
-  if (item.end !== undefined && !(dateText(item.end) && item.end >= item.start)) return '종료일은 첫 결제일과 같거나 뒤여야 합니다.';
-  return validSubscription(item, gameIds) ? '' : '입력 내용을 확인하세요.';
-}
-
-const cycleLabel = item => item.cycle === 'days' ? `${item.interval}일마다` : `매달 ${Number(item.start.slice(8))}일`;
-return { subscriptionAlertDays, subscriptionCycles, validSubscription, validSubscriptions, nthDueDate, dueDates, nextDueDate, daysLeft, recordDueSubscriptions, upcomingSubscriptionAlerts, plannedSubscriptions, subscriptionFromFields, subscriptionError, cycleLabel };
 })();
 
 modules["./storage.mjs"] = (() => {
@@ -1686,7 +1708,22 @@ function subscriptionForm(state, item, gameId, today) {
 
 const deleteSubscriptionForm = item => form('delete-subscription', `<p>‘${escape(item.name)}’ 정기 결제를 삭제하시겠습니까?</p>
   <p class="muted">앞으로의 자동 기록과 알림만 멈춥니다. 이미 과금 기록에 들어간 결제는 그대로 남아요.</p>`, item.id);
-return { shortDate, subscriptionAlerts, subscriptionsView, subscriptionForm, deleteSubscriptionForm };
+
+// 게임 상세(퀘스트·일퀘 달력)에서 이 게임의 정기 결제까지 남은 날만 보여 줍니다. 등록·수정은 과금 관리에서 합니다.
+function gameSubscriptionStrip(state, gameId, today) {
+  const list = (state.subscriptions || []).filter(item => item.gameId === gameId)
+    .map(item => ({ item, next: nextDueDate(item, today) })).filter(({ next }) => next)
+    .sort((a, b) => a.next.localeCompare(b.next));
+  if (!list.length) return '';
+  return `<section class="game-subscriptions" aria-label="정기 결제 남은 기간">
+    <strong>정기 결제</strong>
+    <ul>${list.map(({ item, next }) => {
+      const days = daysLeft(next, today);
+      return `<li class="${days <= subscriptionAlertDays ? 'soon' : ''}"><span class="wish-dday">${dLabel(days)}</span>
+        <span>${escape(item.name)}<small>${days === 0 ? '오늘 결제' : `${days}일 남음 · ${shortDate(next)}`} · ${money(item.amount)}</small></span></li>`;
+    }).join('')}</ul></section>`;
+}
+return { shortDate, subscriptionAlerts, subscriptionsView, subscriptionForm, deleteSubscriptionForm, gameSubscriptionStrip };
 })();
 
 modules["./app.mjs"] = (() => {
@@ -1702,7 +1739,7 @@ const { budgetForm, budgetPanel, budgetPreviewText, deleteWishForm, spendingTabs
 const { parseBudgets, removeGameBudget } = modules["./budget.mjs"];
 const { wishError, wishFromFields } = modules["./wishlist.mjs"];
 const { recordDueSubscriptions, subscriptionError, subscriptionFromFields, upcomingSubscriptionAlerts } = modules["./subscriptions.mjs"];
-const { deleteSubscriptionForm, shortDate, subscriptionAlerts, subscriptionForm, subscriptionsView } = modules["./subscription-view.mjs"];
+const { deleteSubscriptionForm, gameSubscriptionStrip, shortDate, subscriptionAlerts, subscriptionForm, subscriptionsView } = modules["./subscription-view.mjs"];
 const { checkinCheckedDate, checkinDates, checkinResetNote, checkinToday, gameCheckin, setCheckinUrl, toggleCheckin } = modules["./checkin.mjs"];
 
 const main = document.querySelector('#main');
@@ -1930,6 +1967,7 @@ function detail(id, personal, tab) {
     ${catalog ? `<p class="caption">게임 이미지 <a class="image-source" href="${escape(catalog.imageSource || catalog.source)}" target="_blank" rel="noopener noreferrer">공식 출처 ↗</a> · 확인일 ${gameImagesCheckedDate}${checkin?.official ? ` · ${checkinResetNote} 출석 주소 확인일 ${checkinCheckedDate}` : ''}</p>` : ''}
     ${checkin ? '<p class="caption">출석체크 버튼은 새 탭에서 공식 페이지를 엽니다. 출석은 그 페이지에서 로그인해 직접 받고, 받은 뒤 ‘오늘 출석’을 눌러 표시하세요.</p>' : ''}
     ${personal ? `<div class="game-entry-shortcut">${addPayment(record.id)}</div>
+    ${activityTab !== 'spending' ? gameSubscriptionStrip(state, record.id, localDate()) : ''}
     <div class="game-tabs detail-tabs" role="group" aria-label="게임 관리">
       <a class="button secondary" href="${path}/quests" ${activityTab === 'quests' ? 'aria-current="true"' : ''}>퀘스트</a>
       <a class="button secondary" href="${path}/quest-calendar" ${activityTab === 'quest-calendar' ? 'aria-current="true"' : ''}>일퀘 달력</a>
@@ -1941,7 +1979,7 @@ function detail(id, personal, tab) {
     ${questProgressBar(record)}
     ${questControls(record, true)}
     <p class="quest-status" data-quest-status role="status" aria-live="polite"></p></section>` : ''}
-    ${personal && activityTab === 'quest-calendar' ? dailyQuestCalendar(record, questMonth(record.id), entries) : ''}
+    ${personal && activityTab === 'quest-calendar' ? dailyQuestCalendar(record, questMonth(record.id), entries, state) : ''}
     ${record && (!personal || activityTab === 'spending') ? `<section class="directory"><div class="page-heading"><h2>내 과금 내역</h2>${personal ? '' : addPayment(record.id)}</div>
     ${summary(entries)}${entryList(state, entries)}</section>` : ''}`;
 }
