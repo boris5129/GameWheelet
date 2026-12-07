@@ -75,6 +75,8 @@ export function subscriptionForm(state, item, gameId, today) {
   return form('subscription', `<div class="form-grid">
     <label>게임<select name="gameId" required>${gameOptions(state, item?.gameId || gameId)}</select></label>
     <label>구매 유형<select name="type">${options(subscriptionTypes, item?.type || '월정액')}</select></label></div>
+    <label>상품 목록<select data-subscription-product></select></label>
+    <p class="muted" data-subscription-source aria-live="polite"></p>
     <div class="form-grid">
     <label>상품명<input name="name" required maxlength="100" placeholder="예: 공월 축복, 배틀패스" value="${escape(item?.name)}"></label>
     <label>금액 (원)<input name="amount" type="number" inputmode="numeric" min="1" max="999999999" step="1" required value="${escape(item?.amount)}"></label>

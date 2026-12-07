@@ -330,6 +330,36 @@ function fillFromWish(form, wish) {
   form.querySelector('[data-entry-source]').textContent = '실제 결제 금액을 확인하세요. 저장하면 위시리스트에서 빠집니다.';
 }
 
+// 정기 결제 양식의 상품 목록: 고른 게임의 월정액·시즌패스(사용자 확인 상품 포함)를 고르면 이름·금액·유형·플랫폼을 채웁니다.
+const subscriptionProducts = gameId => entryProducts(state, gameId).filter(product => ['월정액', '시즌패스'].includes(product.type));
+
+function syncSubscriptionProducts(form) {
+  const picker = form?.querySelector('[data-subscription-product]');
+  if (!picker) return;
+  const products = subscriptionProducts(form.elements.gameId.value);
+  picker.innerHTML = option('', products.length ? '직접 입력' : '이 게임은 등록된 월정액·패스가 없어요 · 직접 입력')
+    + products.map(product => option(product.id, `${product.name} · ${product.priceLabel || (product.price === null ? '금액 직접 입력' : money(product.price))} · ${product.type}`)).join('');
+  picker.disabled = !products.length;
+  form.querySelector('[data-subscription-source]').textContent = products.length ? '목록에서 고르면 이름과 금액이 자동으로 채워져요. 실제 결제 금액이 다르면 고치세요.' : '';
+}
+
+function applySubscriptionProduct(form, id) {
+  const product = subscriptionProducts(form.elements.gameId.value).find(item => item.id === id);
+  const note = form.querySelector('[data-subscription-source]');
+  if (!product) {
+    note.textContent = '이름과 금액을 직접 입력하세요.';
+    return;
+  }
+  form.elements.name.value = product.name.slice(0, 100);
+  form.elements.amount.value = product.price ?? '';
+  form.elements.type.value = product.type;
+  form.elements.platform.value = product.platform;
+  note.innerHTML = `${escape(product.label)} · 확인일 ${escape(product.checkedDate)}
+    ${product.source ? `· <a class="image-source" href="${escape(product.source)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ''}
+    ${product.price === null ? '<br><strong>공식 원화 가격을 확인하지 못한 상품이에요. 금액을 직접 입력하세요.</strong>' : ''}`;
+  if (product.price === null) form.elements.amount.focus();
+}
+
 function syncBudgetPreview(form) {
   const preview = form?.querySelector('[data-budget-preview]');
   if (!preview) return;
@@ -364,6 +394,7 @@ function openForm(command, id, selectedDate) {
   dialog.innerHTML = `<h2 id="dialog-title">${heading}</h2>${fields}`;
   syncGameName();
   syncEntryProducts(dialog.querySelector('form'));
+  syncSubscriptionProducts(dialog.querySelector('form'));
   if (wish && command === 'buy-wish') fillFromWish(dialog.querySelector('form'), wish);
   syncBudgetPreview(dialog.querySelector('form'));
   if (dialog.open) dialog.querySelector('[data-close]')?.focus();
@@ -525,6 +556,14 @@ dialog.addEventListener('change', event => {
     field.form.querySelector('[data-quest-day]').hidden = field.value !== 'monthly';
   }
   if (field.hasAttribute('data-entry-product')) applyEntryProduct(field.form, field.value);
+  if (field.hasAttribute('data-subscription-product')) applySubscriptionProduct(field.form, field.value);
+  if (field.name === 'gameId' && field.form.dataset.form === 'subscription') {
+    if (field.form.querySelector('[data-subscription-product]').value) {
+      field.form.elements.name.value = '';
+      field.form.elements.amount.value = '';
+    }
+    syncSubscriptionProducts(field.form);
+  }
   if (field.hasAttribute('data-entry-bonus')) {
     const form = field.form;
     const product = entryProducts(state, form.elements.gameId.value).find(item => item.id === form.querySelector('[data-entry-product]').value);

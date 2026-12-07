@@ -414,10 +414,23 @@ test('정기 결제를 등록하면 결제 3일 전부터 알림을 띄우고 �
     await page.goto(baseURL);
     const game = { id: 'g', catalogId: '', name: '구독 게임', status: '플레이 중', createdAt: '', updatedAt: '' };
     await page.evaluate(saved => localStorage.setItem('game-wallet', JSON.stringify(saved)),
-      { schemaVersion: 2, userGames: [game], transactions: [], products: [], budgets: { total: 10000 } });
+      { schemaVersion: 2, userGames: [game, { ...game, id: 'gs', catalogId: 'genshin', name: '' }], transactions: [], products: [], budgets: { total: 10000 } });
     await page.goto(baseURL + '#spending/subscriptions');
     await page.reload();
     const dialog = page.getByRole('dialog');
+    // 목록에서 고르면 이름·금액이 자동으로 채워진다.
+    await page.getByRole('button', { name: '정기 결제 추가' }).click();
+    await dialog.locator('select[name=gameId]').selectOption('gs');
+    await dialog.getByLabel('상품 목록').selectOption({ label: '공월 축복 · ₩6,800 · 월정액' });
+    assert.equal(await dialog.getByLabel('상품명').inputValue(), '공월 축복');
+    assert.equal(await dialog.getByLabel('금액 (원)').inputValue(), '6800');
+    await dialog.getByLabel('상품 목록').selectOption({ label: '진주 기행 · ₩14,000 · 시즌패스' });
+    assert.equal(await dialog.getByLabel('구매 유형').inputValue(), '시즌패스');
+    assert.equal(await dialog.getByLabel('금액 (원)').inputValue(), '14000');
+    await dialog.locator('select[name=gameId]').selectOption('g');
+    assert.equal(await dialog.getByLabel('상품명').inputValue(), '');
+    assert.ok(await dialog.getByLabel('상품 목록').isDisabled());
+    await dialog.getByRole('button', { name: '취소' }).click();
     await page.getByRole('button', { name: '정기 결제 추가' }).click();
     await dialog.getByLabel('상품명').fill('월정액 패스');
     await dialog.getByLabel('금액 (원)').fill('9900');
