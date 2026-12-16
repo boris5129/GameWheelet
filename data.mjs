@@ -12,8 +12,8 @@ export const games = [
   {
     id: 'genshin', name: '원신', studio: 'HoYoverse', genre: '오픈월드 RPG', platform: 'PC · 모바일 · 콘솔',
     art: 'cyan', initial: 'G', source: 'https://genshin.hoyoverse.com/ko/',
-    imageSource: 'https://genshin.hoyoverse.com/ko/news',
-    image: 'https://upload-static.hoyoverse.com/hk4e/upload/fb/common.jpg',
+    imageSource: 'https://store.epicgames.com/ko/p/genshin-impact',
+    image: 'https://cdn1.epicgames.com/spt-assets/99dc46c68ea14324964a856d18dcac5b/genshin-impact-eyuko.jpg', imageCheckedDate: '2026-12-16',
   },
   {
     id: 'ww', name: '명조:워더링 웨이브', studio: 'KURO GAMES', genre: '오픈월드 RPG', platform: 'PC · 모바일 · PS5',
