@@ -235,7 +235,7 @@ function detail(id, personal, tab) {
     ${record ? `<button class="button secondary" data-action="edit-game" data-id="${escape(record.id)}">게임 설정</button>`
       : `<button class="button secondary" data-action="game" data-id="${catalog.id}">내 게임에 추가</button>`}
     </div></section>
-    ${catalog ? `<p class="caption">게임 이미지 <a class="image-source" href="${escape(catalog.imageSource || catalog.source)}" target="_blank" rel="noopener noreferrer">공식 출처 ↗</a> · 확인일 ${gameImagesCheckedDate}${checkin?.official ? ` · ${checkinResetNote} 출석 주소 확인일 ${checkinCheckedDate}` : ''}</p>` : ''}
+    ${catalog ? `<p class="caption">게임 이미지 <a class="image-source" href="${escape(catalog.imageSource || catalog.source)}" target="_blank" rel="noopener noreferrer">공식 출처 ↗</a> · 확인일 ${catalog.imageCheckedDate || gameImagesCheckedDate}${checkin?.official ? ` · ${checkinResetNote} 출석 주소 확인일 ${checkinCheckedDate}` : ''}</p>` : ''}
     ${checkin ? '<p class="caption">출석체크 버튼은 새 탭에서 공식 페이지를 엽니다. 출석은 그 페이지에서 로그인해 직접 받고, 받은 뒤 ‘오늘 출석’을 눌러 표시하세요.</p>' : ''}
     ${personal ? `<div class="game-entry-shortcut">${addPayment(record.id)}</div>
     ${activityTab !== 'spending' ? gameSubscriptionStrip(state, record.id, localDate()) : ''}
